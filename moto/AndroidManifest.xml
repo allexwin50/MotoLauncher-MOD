@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+    <!-- Motorola system integration permissions -->
+    <permission
+        android:name="${applicationId}.permission.ACCESS_LAUNCHER_DATA"
+        android:protectionLevel="signatureOrSystem" />
+    <permission
+        android:name="${applicationId}.permission.DYNAMIC_ICON"
+        android:protectionLevel="signatureOrSystem" />
+    <permission
+        android:name="${applicationId}.permission.OVERVIEW_STATUS_CHANGE"
+        android:protectionLevel="signatureOrSystem" />
+
+    <application>
+        <!-- SettingsMoto A17: Injects Home Settings into Settings -> Home & Lock Screen -->
+        <activity-alias
+            android:name="com.motorola.launcher3.MotoHomeSettingsEntry"
+            android:targetActivity="app.lawnchair.ui.preferences.PreferenceActivity"
+            android:label="@string/settings_button_text"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.android.settings.action.EXTRA_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="com.android.settings.keyhint"
+                android:value="add_settings_entry_home_settings" />
+            <meta-data
+                android:name="com.android.settings.category"
+                android:value="com.motorola.settings.category.launcher_and_keyguard" />
+            <meta-data
+                android:name="com.android.settings.order"
+                android:value="-10" />
+            <meta-data
+                android:name="com.android.settings.profile"
+                android:value="primary_profile_only" />
+        </activity-alias>
+
+        <!-- Motorola Personalize & SettingsMoto intent aliases (prevents ActivityNotFoundException) -->
+        <activity-alias
+            android:name="com.motorola.launcher3.MotoLauncherSettingsCompat"
+            android:targetActivity="app.lawnchair.ui.preferences.PreferenceActivity"
+            android:label="@string/settings_button_text"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.motorola.launcher3.ACTION_HOME_SCREEN_STYLE_SETTINGS" />
+                <action android:name="com.motorola.launcher3.ACTION_APP_DRAWER_STYLE_SETTINGS" />
+                <action android:name="com.motorola.launcher3.ACTION_ICON_PERSONALIZED_SETTINGS" />
+                <action android:name="com.motorola.launcher3.ACTION_SEARCH_BAR_SETTINGS" />
+                <action android:name="com.motorola.launcher3.ACTION_SINGLE_LAYER_STYLE_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Motorola SystemUI Split Screen Smart Suggestions provider -->
+        <provider
+            android:name="com.android.launcher3.appprediction.PredictedAppsProvider"
+            android:authorities="${applicationId}.PredictedApps"
+            android:exported="true"
+            android:readPermission="${applicationId}.permission.READ_SETTINGS"
+            android:writePermission="${applicationId}.permission.WRITE_SETTINGS" />
+
+        <!-- Motorola Personalize / Themes icon pack change receiver -->
+        <receiver
+            android:name="com.motorola.launcher3.MotoIconPackReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.motorola.launcher3.ICON_PACK_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

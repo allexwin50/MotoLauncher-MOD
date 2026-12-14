@@ -1,0 +1,6 @@
+id=moto_launcher_custom
+name=Moto Launcher (Android 15-17)
+version=v1.0.0-a17
+versionCode=100
+author=Allexwin50
+description=Custom com.motorola.launcher3 system replacement with Android 17 Motorola Quickstep, WMShell, Personalize, and QuickSwitch compatibility.

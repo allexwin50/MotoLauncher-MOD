@@ -1,0 +1,98 @@
+name: Build Moto Launcher (Android 15-17)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - '**'
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE*'
+      - '.gitignore'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type (release or debug)'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+
+jobs:
+  build-moto-launcher:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Zulu)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure release signing (optional secrets)
+        if: ${{ inputs.build_type != 'debug' }}
+        run: |
+          if [ -n "${{ secrets.KEYSTORE }}" ]; then
+            echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > keystore.properties
+            echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> keystore.properties
+            echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> keystore.properties
+            echo "storeFile=${{ github.workspace }}/key.jks" >> keystore.properties
+            echo "${{ secrets.KEYSTORE }}" | base64 --decode > "${{ github.workspace }}/key.jks"
+            echo "Configured custom release keystore."
+          else
+            echo "No KEYSTORE secret configured; falling back to debug signing config."
+          fi
+
+      - name: Grant execute permission to gradlew
+        run: chmod +x gradlew
+
+      - name: Build Moto Launcher APK (com.motorola.launcher3)
+        run: |
+          if [ "${{ inputs.build_type }}" = "debug" ]; then
+            ./gradlew assembleLawnWithQuickstepMotoDebug --no-daemon --stacktrace
+          else
+            ./gradlew assembleLawnWithQuickstepMotoRelease --no-daemon --stacktrace
+          fi
+
+      - name: Package Magisk / KernelSU System Module ZIP
+        run: |
+          APK_PATH=$(find build/outputs/apk/lawnWithQuickstepMoto -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "ERROR: Built APK not found!"
+            exit 1
+          fi
+          echo "Found APK: $APK_PATH"
+          mkdir -p dist_module
+          cp -r moto-system-module/* dist_module/
+          mkdir -p dist_module/system/system_ext/priv-app/MotoLauncher3
+          cp "$APK_PATH" dist_module/system/system_ext/priv-app/MotoLauncher3/MotoLauncher3.apk
+          mkdir -p build/outputs/magisk
+          (cd dist_module && zip -r9 ../build/outputs/magisk/MotoLauncher-System-Module.zip .)
+
+      - name: Upload Moto Launcher APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLauncher-APK-${{ inputs.build_type || 'release' }}
+          path: build/outputs/apk/lawnWithQuickstepMoto/**/*.apk
+          retention-days: 30
+
+      - name: Upload Magisk / KernelSU System Module
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLauncher-System-Module
+          path: build/outputs/magisk/MotoLauncher-System-Module.zip
+          retention-days: 30
