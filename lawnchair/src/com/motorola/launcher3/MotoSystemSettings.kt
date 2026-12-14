@@ -93,7 +93,7 @@ object MotoSystemSettings {
                 "getInt",
                 ContentResolver::class.java,
                 String::class.java,
-                Int::class.javaPrimitiveType,
+                java.lang.Integer.TYPE,
             )
             val value = method.invoke(null, context.contentResolver, key, defaultValue) as? Int
             if (value != null) return value
@@ -114,7 +114,7 @@ object MotoSystemSettings {
                 "putInt",
                 ContentResolver::class.java,
                 String::class.java,
-                Int::class.javaPrimitiveType,
+                java.lang.Integer.TYPE,
             )
             success = (method.invoke(null, context.contentResolver, key, value) as? Boolean) ?: true
         } catch (_: Throwable) {

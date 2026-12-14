@@ -20,15 +20,12 @@
         android:protectionLevel="signatureOrSystem" />
 
     <application>
-        <!-- Allow Motorola Personalize / system callers to reach LauncherProvider without signature mismatch crash;
-             caller verification is enforced inside LauncherProvider itself. -->
         <provider
             android:name="com.android.launcher3.LauncherProvider"
-            android:authorities="${packageName}.settings"
+            android:authorities="${applicationId}.settings"
             android:exported="true"
             tools:remove="android:readPermission,android:writePermission" />
 
-        <!-- SettingsMoto A17: Injects Home Settings into Settings -> Home & Lock Screen -->
         <activity-alias
             android:name="com.motorola.launcher3.MotoHomeSettingsEntry"
             android:targetActivity="app.lawnchair.ui.preferences.PreferenceActivity"
@@ -52,7 +49,6 @@
                 android:value="primary_profile_only" />
         </activity-alias>
 
-        <!-- Motorola Personalize & SettingsMoto intent aliases (prevents ActivityNotFoundException) -->
         <activity-alias
             android:name="com.motorola.launcher3.MotoLauncherSettingsCompat"
             android:targetActivity="app.lawnchair.ui.preferences.PreferenceActivity"
@@ -68,13 +64,11 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Motorola SystemUI Split Screen Smart Suggestions provider -->
         <provider
             android:name="com.android.launcher3.appprediction.PredictedAppsProvider"
             android:authorities="${applicationId}.PredictedApps"
             android:exported="true" />
 
-        <!-- Motorola Personalize / Themes icon pack change receiver -->
         <receiver
             android:name="com.motorola.launcher3.MotoIconPackReceiver"
             android:exported="true">

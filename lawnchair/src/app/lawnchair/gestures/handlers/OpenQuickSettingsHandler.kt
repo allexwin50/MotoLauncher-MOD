@@ -14,7 +14,7 @@ class OpenQuickSettingsHandler(
     @SuppressLint("WrongConstant", "PrivateApi")
     override suspend fun onTrigger(launcher: LawnchairLauncher) {
         val sysUiProxy = SystemUiProxy.INSTANCE.get(context)
-        if (sysUiProxy.isActive) {
+        if (sysUiProxy.isActive()) {
             sysUiProxy.toggleQuickSettingsPanel()
             return
         }

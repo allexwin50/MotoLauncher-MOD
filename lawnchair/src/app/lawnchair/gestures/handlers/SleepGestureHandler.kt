@@ -67,7 +67,7 @@ class SleepGestureHandler(context: Context) : GestureHandler(context) {
 
 class SleepMethodMotoNative(context: Context) : SleepGestureHandler.SleepMethod(context) {
     override suspend fun isSupported() =
-        isMotorolaStock && SystemUiProxy.INSTANCE.get(context).isActive
+        isMotorolaStock && SystemUiProxy.INSTANCE.get(context).isActive()
 
     override suspend fun sleep(launcher: LawnchairLauncher) {
         SystemUiProxy.INSTANCE.get(context).lockDevice(true)
