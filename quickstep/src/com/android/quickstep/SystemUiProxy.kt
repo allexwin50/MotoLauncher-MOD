@@ -610,19 +610,19 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     fun expandNotificationPanel() =
         executeWithErrorLog({ "Failed call expandNotificationPanel" }) {
             // LC-Ignored
-            //systemUiProxy?.expandNotificationPanel()
+            systemUiProxy?.expandNotificationPanel()
         }
 
     fun toggleNotificationPanel() =
         executeWithErrorLog({ "Failed call toggleNotificationPanel" }) {
             // LC-Ignored
-            //systemUiProxy?.toggleNotificationPanel()
+            systemUiProxy?.toggleNotificationPanel()
         }
 
     fun toggleQuickSettingsPanel() =
         executeWithErrorLog({ "Failed call toggleQuickSettingsPanel" }) {
             // LC-Ignored
-            //systemUiProxy?.toggleQuickSettingsPanel()
+            systemUiProxy?.toggleQuickSettingsPanel()
         }
 
     //

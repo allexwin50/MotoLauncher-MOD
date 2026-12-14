@@ -17,6 +17,7 @@ import app.lawnchair.icons.picker.IconPickerItem
 import app.lawnchair.icons.picker.IconType
 import com.android.launcher3.R
 import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -29,11 +30,12 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
 
     private val packResources = context.packageManager.getResourcesForApplication(packPackageName)
     private val componentMap = mutableMapOf<ComponentName, IconEntry>()
+    private val packageMap = mutableMapOf<String, IconEntry>()
     private val calendarMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMetas = mutableMapOf<IconEntry, ClockMetadata>()
-
     private val idCache = mutableMapOf<String, Int>()
+    private val normalizedCache = mutableMapOf<ComponentName, IconEntry?>()
 
     override val label = context.packageManager.let { pm ->
         pm.getApplicationInfo(packPackageName, 0).loadLabel(pm).toString()
@@ -43,7 +45,14 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
         startLoad()
     }
 
-    override fun getIcon(componentName: ComponentName) = componentMap[componentName]
+    override fun getIcon(componentName: ComponentName): IconEntry? {
+        componentMap[componentName]?.let { return it }
+        packageMap[componentName.packageName]?.let { return it }
+        return normalizedCache.getOrPut(componentName) {
+            resolveNormalizedIcon(componentName)
+        }
+    }
+
     override fun getCalendar(componentName: ComponentName) = calendarMap[componentName]
     override fun getClock(entry: IconEntry) = clockMetas[entry]
 
@@ -73,7 +82,19 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
     }
 
     override fun loadInternal() {
-        val parseXml = getXml("appfilter") ?: return
+        val xmlCandidates = listOf("appfilter", "icon_config", "theme_resources", "icons")
+        for (xmlName in xmlCandidates) {
+            val parser = getXml(xmlName) ?: continue
+            parseIconPackXml(parser)
+        }
+        componentMap.forEach { (componentName, iconEntry) ->
+            if (clockMetas.containsKey(iconEntry)) {
+                clockMap[componentName] = iconEntry
+            }
+        }
+    }
+
+    private fun parseIconPackXml(parseXml: XmlPullParser) {
         val compStart = "ComponentInfo{"
         val compStartLength = compStart.length
         val compEnd = "}"
@@ -86,63 +107,150 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
                 when (name) {
                     "item", "calendar" -> {
                         var componentName: String? = parseXml["component"]
-                        val drawableName = parseXml[if (isCalendar) "prefix" else "drawable"]
-                        if (componentName != null && drawableName != null) {
-                            if (componentName.startsWith(compStart) && componentName.endsWith(compEnd)) {
-                                componentName = componentName.substring(compStartLength, componentName.length - compEndLength)
-                            }
-                            val parsed = ComponentName.unflattenFromString(componentName)
-                            if (parsed != null) {
-                                if (isCalendar) {
-                                    calendarMap[parsed] = IconEntry(packPackageName, drawableName, IconType.Calendar)
-                                } else {
-                                    componentMap[parsed] = IconEntry(packPackageName, drawableName, IconType.Normal)
-                                }
-                            }
-                        }
-                    }
-
-                    "dynamic-clock" -> {
-                        val drawableName = parseXml["drawable"]
+                        val pkgAttr: String? = parseXml["package"]
+                        val rawDrawable = parseXml[if (isCalendar) "prefix" else "drawable"]
+                        val drawableName = cleanDrawableName(rawDrawable)
                         if (drawableName != null) {
-                            if (parseXml is XmlResourceParser) {
-                                clockMetas[IconEntry(packPackageName, drawableName, IconType.Normal)] = ClockMetadata(
-                                    parseXml.getAttributeIntValue(null, "hourLayerIndex", -1),
-                                    parseXml.getAttributeIntValue(null, "minuteLayerIndex", -1),
-                                    parseXml.getAttributeIntValue(null, "secondLayerIndex", -1),
-                                    parseXml.getAttributeIntValue(null, "defaultHour", 0),
-                                    parseXml.getAttributeIntValue(null, "defaultMinute", 0),
-                                    parseXml.getAttributeIntValue(null, "defaultSecond", 0),
+                            if (componentName != null) {
+                                if (componentName.startsWith(compStart) && componentName.endsWith(compEnd)) {
+                                    componentName = componentName.substring(
+                                        compStartLength,
+                                        componentName.length - compEndLength,
+                                    )
+                                }
+                                val parsed = ComponentName.unflattenFromString(componentName)
+                                if (parsed != null) {
+                                    if (isCalendar) {
+                                        calendarMap.putIfAbsent(
+                                            parsed,
+                                            IconEntry(packPackageName, drawableName, IconType.Calendar),
+                                        )
+                                    } else {
+                                        componentMap.putIfAbsent(
+                                            parsed,
+                                            IconEntry(packPackageName, drawableName, IconType.Normal),
+                                        )
+                                    }
+                                } else if (!isCalendar && componentName.isNotBlank()) {
+                                    packageMap.putIfAbsent(
+                                        componentName,
+                                        IconEntry(packPackageName, drawableName, IconType.Normal),
+                                    )
+                                }
+                            } else if (!isCalendar && !pkgAttr.isNullOrBlank()) {
+                                packageMap.putIfAbsent(
+                                    pkgAttr,
+                                    IconEntry(packPackageName, drawableName, IconType.Normal),
                                 )
                             }
                         }
                     }
+                    "AppIcon" -> {
+                        val compOrPkg = parseXml["name"]
+                        val drawableName = cleanDrawableName(parseXml["image"] ?: parseXml["drawable"])
+                        if (!compOrPkg.isNullOrBlank() && drawableName != null) {
+                            val parsed = ComponentName.unflattenFromString(compOrPkg)
+                            if (parsed != null) {
+                                componentMap.putIfAbsent(
+                                    parsed,
+                                    IconEntry(packPackageName, drawableName, IconType.Normal),
+                                )
+                            } else {
+                                packageMap.putIfAbsent(
+                                    compOrPkg,
+                                    IconEntry(packPackageName, drawableName, IconType.Normal),
+                                )
+                            }
+                        }
+                    }
+                    "drawable" -> {
+                        val target = parseXml["name"]
+                        val text = try {
+                            parseXml.nextText()
+                        } catch (_: Exception) {
+                            null
+                        }
+                        val drawableName = cleanDrawableName(text)
+                        if (!target.isNullOrBlank() && drawableName != null) {
+                            val parsed = ComponentName.unflattenFromString(target)
+                            if (parsed != null) {
+                                componentMap.putIfAbsent(
+                                    parsed,
+                                    IconEntry(packPackageName, drawableName, IconType.Normal),
+                                )
+                            } else {
+                                packageMap.putIfAbsent(
+                                    target,
+                                    IconEntry(packPackageName, drawableName, IconType.Normal),
+                                )
+                            }
+                        }
+                    }
+                    "dynamic-clock" -> {
+                        val drawableName = cleanDrawableName(parseXml["drawable"])
+                        if (drawableName != null && parseXml is XmlResourceParser) {
+                            clockMetas[IconEntry(packPackageName, drawableName, IconType.Normal)] = ClockMetadata(
+                                parseXml.getAttributeIntValue(null, "hourLayerIndex", -1),
+                                parseXml.getAttributeIntValue(null, "minuteLayerIndex", -1),
+                                parseXml.getAttributeIntValue(null, "secondLayerIndex", -1),
+                                parseXml.getAttributeIntValue(null, "defaultHour", 0),
+                                parseXml.getAttributeIntValue(null, "defaultMinute", 0),
+                                parseXml.getAttributeIntValue(null, "defaultSecond", 0),
+                            )
+                        }
+                    }
                 }
             }
-            componentMap.forEach { (componentName, iconEntry) ->
-                if (clockMetas.containsKey(iconEntry)) {
-                    clockMap[componentName] = iconEntry
+        } catch (_: PackageManager.NameNotFoundException) {
+        } catch (_: XmlPullParserException) {
+        } catch (_: IOException) {
+        } catch (_: IllegalStateException) {
+        } finally {
+            if (parseXml is XmlResourceParser) {
+                try {
+                    parseXml.close()
+                } catch (_: Exception) {
                 }
             }
-        } catch (e: PackageManager.NameNotFoundException) {
-            e.printStackTrace()
-        } catch (e: XmlPullParserException) {
-            e.printStackTrace()
-        } catch (e: IOException) {
-            e.printStackTrace()
-        } catch (e: IllegalStateException) {
-            e.printStackTrace()
         }
+    }
+
+    private fun resolveNormalizedIcon(componentName: ComponentName): IconEntry? {
+        val pkg = componentName.packageName
+        val cls = componentName.className
+        val candidates = listOf(
+            "${pkg}_$cls",
+            pkg,
+        ).map { raw ->
+            raw.lowercase(Locale.ROOT)
+                .replace('.', '_')
+                .replace('/', '_')
+                .replace('$', '_')
+        }
+        for (candidate in candidates) {
+            if (getDrawableId(candidate) != 0) {
+                return IconEntry(packPackageName, candidate, IconType.Normal)
+            }
+        }
+        return null
+    }
+
+    private fun cleanDrawableName(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val trimmed = raw.trim()
+            .removePrefix("@drawable/")
+            .removePrefix("@mipmap/")
+            .removeSuffix(".png")
+            .removeSuffix(".webp")
+            .removeSuffix(".xml")
+        return trimmed.ifBlank { null }
     }
 
     override fun getAllIcons(): Flow<List<IconPickerCategory>> = flow {
         load()
-
         val result = mutableListOf<IconPickerCategory>()
-
         var currentTitle: String? = null
         val currentItems = mutableListOf<IconPickerItem>()
-
         suspend fun endCategory() {
             if (currentItems.isEmpty()) return
             val title = currentTitle ?: context.getString(R.string.icon_picker_default_category)
@@ -151,7 +259,6 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
             currentItems.clear()
             emit(ArrayList(result))
         }
-
         val parser = getXml("drawable")
         while (parser != null && parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType != XmlPullParser.START_TAG) continue
@@ -161,9 +268,8 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
                     endCategory()
                     currentTitle = title
                 }
-
                 "item" -> {
-                    val drawableName = parser["drawable"] ?: continue
+                    val drawableName = cleanDrawableName(parser["drawable"]) ?: continue
                     val resId = getDrawableId(drawableName)
                     if (resId != 0) {
                         val item = IconPickerItem(packPackageName, drawableName, drawableName, IconType.Normal)
@@ -177,7 +283,12 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
 
     @SuppressLint("DiscouragedApi")
     private fun getDrawableId(name: String) = idCache.getOrPut(name) {
-        packResources.getIdentifier(name, "drawable", packPackageName)
+        val drawableId = packResources.getIdentifier(name, "drawable", packPackageName)
+        if (drawableId != 0) {
+            drawableId
+        } else {
+            packResources.getIdentifier(name, "mipmap", packPackageName)
+        }
     }
 
     private fun getXml(name: String): XmlPullParser? {

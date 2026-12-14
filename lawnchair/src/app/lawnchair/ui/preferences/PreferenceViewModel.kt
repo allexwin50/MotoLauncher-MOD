@@ -18,6 +18,7 @@ package app.lawnchair.ui.preferences
 
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 internal val iconPackIntents = listOf(
+    Intent("com.motorola.launcher.ACTION_ICON_PACK"),
     Intent("com.novalauncher.THEME"),
     Intent("org.adw.launcher.icons.ACTION_PICK_ICON"),
     Intent("com.dlto.atom.launcher.THEME"),
@@ -44,14 +46,22 @@ class PreferenceViewModel(private val app: Application) :
     PreferenceInteractor {
 
     private val themedIconPackIntents = listOf(Intent(app.getString(R.string.icon_packs_intent_name)))
+
     override val iconPacks = flow {
         val pm = app.packageManager
         val iconPacks = iconPackIntents
-            .flatMap { pm.queryIntentActivities(it, 0) }
+            .flatMap { pm.queryIntentActivities(it, PackageManager.GET_META_DATA) }
             .associateBy { it.activityInfo.packageName }
             .mapTo(mutableSetOf()) { (_, info) ->
+                val label = try {
+                    info.loadLabel(pm).toString().ifBlank {
+                        pm.getApplicationLabel(info.activityInfo.applicationInfo).toString()
+                    }
+                } catch (_: Throwable) {
+                    info.activityInfo.packageName
+                }
                 IconPackInfo(
-                    info.loadLabel(pm).toString(),
+                    label,
                     info.activityInfo.packageName,
                     CustomAdaptiveIconDrawable.wrapNonNull(info.loadIcon(pm)),
                 )
@@ -73,7 +83,7 @@ class PreferenceViewModel(private val app: Application) :
     override val themedIconPacks = flow {
         val pm = app.packageManager
         val themedIconPacks = themedIconPackIntents
-            .flatMap { pm.queryIntentActivities(it, 0) }
+            .flatMap { pm.queryIntentActivities(it, PackageManager.GET_META_DATA) }
             .associateBy { it.activityInfo.packageName }
             .mapTo(mutableSetOf()) { (_, info) ->
                 IconPackInfo(

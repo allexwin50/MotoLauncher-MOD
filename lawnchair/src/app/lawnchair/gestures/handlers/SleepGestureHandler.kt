@@ -26,33 +26,34 @@ import android.content.Intent
 import android.os.Build
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.util.isMotorolaStock
 import app.lawnchair.util.requireSystemService
 import app.lawnchair.views.ComposeBottomSheet
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.quickstep.SystemUiProxy
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.flow.first
 
 class SleepGestureHandler(context: Context) : GestureHandler(context) {
-
     override suspend fun onTrigger(launcher: LawnchairLauncher) {
         val pref = PreferenceManager2.getInstance(context).sleepMode.get().first()
         val method = when (pref) {
             SleepMode.AUTO -> methods.first { it.isSupported() }
+            SleepMode.SYSTEM -> methods.filterIsInstance<SleepMethodMotoNative>().first()
             SleepMode.ROOT -> methods.filterIsInstance<SleepMethodRoot>().first()
             SleepMode.ACCESSIBILITY -> methods.filterIsInstance<SleepMethodPieAccessibility>().first()
             SleepMode.DEVICE_ADMIN -> methods.filterIsInstance<SleepMethodDeviceAdmin>().first()
         }
-
         if (pref != SleepMode.AUTO && !method.isSupported()) {
             methods.first { it.isSupported() }.sleep(launcher)
             return
         }
-
         method.sleep(launcher)
     }
 
     private val methods = listOf(
+        SleepMethodMotoNative(context),
         SleepMethodRoot(context),
         SleepMethodPieAccessibility(context),
         SleepMethodDeviceAdmin(context),
@@ -64,8 +65,16 @@ class SleepGestureHandler(context: Context) : GestureHandler(context) {
     }
 }
 
-class SleepMethodRoot(context: Context) : SleepGestureHandler.SleepMethod(context) {
+class SleepMethodMotoNative(context: Context) : SleepGestureHandler.SleepMethod(context) {
+    override suspend fun isSupported() =
+        isMotorolaStock && SystemUiProxy.INSTANCE.get(context).isActive
 
+    override suspend fun sleep(launcher: LawnchairLauncher) {
+        SystemUiProxy.INSTANCE.get(context).lockDevice(true)
+    }
+}
+
+class SleepMethodRoot(context: Context) : SleepGestureHandler.SleepMethod(context) {
     override suspend fun isSupported() = Shell.getShell().isRoot
 
     override suspend fun sleep(launcher: LawnchairLauncher) {
@@ -114,7 +123,6 @@ class SleepMethodDeviceAdmin(context: Context) : SleepGestureHandler.SleepMethod
     }
 
     class SleepDeviceAdmin : DeviceAdminReceiver() {
-
         override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
             return context.getString(R.string.dt2s_admin_warning)
         }

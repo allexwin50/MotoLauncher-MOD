@@ -73,6 +73,7 @@ import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.google.android.msdl.data.model.MSDLToken
+import com.motorola.launcher3.MotoSystemSettings
 
 data class IconPackInfo(
     val name: String,
@@ -174,6 +175,7 @@ fun IconPackGrid(
                     ) {
                         mMSDLPlayerWrapper.playToken(MSDLToken.TAP_HIGH_EMPHASIS)
                         adapter.onChange(item.packageName)
+                        MotoSystemSettings.setAppliedMotoIconPack(context, item.packageName)
                     }
                 }
                 item {

@@ -20,7 +20,10 @@ import android.content.pm.PackageItemInfo
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.os.Handler
+import android.database.ContentObserver
 import android.os.UserHandle
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import android.os.UserManager
 import android.util.ArrayMap
 import android.util.Log
@@ -44,6 +47,8 @@ import com.android.launcher3.icons.LauncherIconProvider
 import com.android.launcher3.icons.mono.ThemedIconDrawable
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.SafeCloseable
+import com.motorola.launcher3.MotoIconPackReceiver
+import com.motorola.launcher3.MotoSystemSettings
 import javax.inject.Inject
 import org.xmlpull.v1.XmlPullParser
 
@@ -342,8 +347,62 @@ class LawnchairIconProvider @Inject constructor(
             }
         }
 
+        private val motoSettingsObserver = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                MotoIconPackReceiver.syncFromMotoSettings(context, forceReloadEvenIfUnchanged = true)
+            }
+        }
+
+        private val motoIconPackBroadcastReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent?) {
+                when (intent?.action) {
+                    MotoIconPackReceiver.ACTION_ICON_PACK_CHANGED -> {
+                        MotoIconPackReceiver.syncFromMotoSettings(ctx, forceReloadEvenIfUnchanged = true)
+                    }
+                    MotoIconPackReceiver.ACTION_OVERLAY_CHANGED -> {
+                        updateSystemState()
+                        MotoIconPackReceiver.reloadAllIcons(ctx)
+                    }
+                }
+            }
+        }
+
         init {
             recreateCalendarAndClockChangeReceiver()
+            try {
+                context.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(MotoSystemSettings.KEY_PREF_ICON_PACK),
+                    false,
+                    motoSettingsObserver,
+                )
+            } catch (_: Throwable) {
+            }
+            try {
+                ContextCompat.registerReceiver(
+                    context,
+                    motoIconPackBroadcastReceiver,
+                    IntentFilter(MotoIconPackReceiver.ACTION_ICON_PACK_CHANGED),
+                    null,
+                    handler,
+                    ContextCompat.RECEIVER_EXPORTED,
+                )
+                val overlayFilter = IntentFilter(MotoIconPackReceiver.ACTION_OVERLAY_CHANGED).apply {
+                    addDataScheme("package")
+                }
+                ContextCompat.registerReceiver(
+                    context,
+                    motoIconPackBroadcastReceiver,
+                    overlayFilter,
+                    null,
+                    handler,
+                    ContextCompat.RECEIVER_EXPORTED,
+                )
+            } catch (_: Throwable) {
+            }
+            val appliedMotoPack = MotoSystemSettings.getAppliedMotoIconPack(context)
+            if (appliedMotoPack.isNotEmpty() && iconPackPref.get().isEmpty()) {
+                iconPackPref.set(appliedMotoPack)
+            }
         }
 
         private fun recreateCalendarAndClockChangeReceiver() {
@@ -359,6 +418,14 @@ class LawnchairIconProvider @Inject constructor(
             calendarAndClockChangeReceiver = null
             subscription.close()
             themedIconSubscription.close()
+            try {
+                context.contentResolver.unregisterContentObserver(motoSettingsObserver)
+            } catch (_: Throwable) {
+            }
+            try {
+                context.unregisterReceiver(motoIconPackBroadcastReceiver)
+            } catch (_: Throwable) {
+            }
         }
     }
 

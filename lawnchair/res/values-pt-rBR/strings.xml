@@ -861,4 +861,10 @@ Essa nova versão é atualização Major e pode ser menos estável\".</string>
     <string name="lawnchair_actions">Ações</string>
     <string name="lawnchair_action_failed">Não foi possível realizar a ação</string>
     <string name="please_wait">Por favor, aguarde…</string>
+    <string name="sleep_mode_system">Sistema (Motorola)</string>
+    <string name="moto_navbar_category">Barra de navegação (Motorola)</string>
+    <string name="moto_search_via_handle_label">Pesquisar pela barra de gestos</string>
+    <string name="moto_search_via_handle_description">Circule para Pesquisar ao segurar a barra de gestos. Desative para poder ocultar a barra de navegação.</string>
+    <string name="moto_hide_gesture_pill_label">Ocultar barra de gestos</string>
+    <string name="moto_hide_gesture_pill_description">Oculta a barra de navegação inferior (desativa automaticamente a pesquisa pela barra de gestos).</string>
 </resources>

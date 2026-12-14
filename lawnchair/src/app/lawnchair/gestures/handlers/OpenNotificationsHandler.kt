@@ -3,24 +3,25 @@ package app.lawnchair.gestures.handlers
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Context
-import android.util.Log
 import app.lawnchair.LawnchairLauncher
 import com.android.launcher3.R
+import com.android.quickstep.SystemUiProxy
 
 class OpenNotificationsHandler(context: Context) : GestureHandler(context) {
 
-    @SuppressLint("WrongConstant")
+    @SuppressLint("WrongConstant", "PrivateApi")
     override suspend fun onTrigger(launcher: LawnchairLauncher) {
+        val sysUiProxy = SystemUiProxy.INSTANCE.get(context)
+        if (sysUiProxy.isActive) {
+            sysUiProxy.expandNotificationPanel()
+            return
+        }
         try {
-            Log.v(OpenNotificationsHandler::class.java.simpleName, "(Tried reflection)")
             Class.forName("android.app.StatusBarManager")
                 .getMethod("expandNotificationsPanel")
                 .apply { isAccessible = true }
                 .invoke(context.getSystemService("statusbar"))
-        } catch (e: Exception) {
-            e.printStackTrace()
-
-            // Fallback to a11y service
+        } catch (_: Exception) {
             GestureWithAccessibilityHandler.onTrigger(
                 launcher,
                 R.string.notifications_fallback_a11y_hint,

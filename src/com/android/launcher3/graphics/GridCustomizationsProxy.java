@@ -62,6 +62,7 @@ import com.android.launcher3.util.DaggerSingletonTracker;
 import com.android.launcher3.util.Executors;
 import com.android.launcher3.util.Preconditions;
 import com.android.launcher3.util.RunnableList;
+import app.lawnchair.preferences.PreferenceManager;
 import com.android.systemui.shared.Flags;
 
 import java.lang.ref.WeakReference;
@@ -180,7 +181,7 @@ public class GridCustomizationsProxy implements ProxyProvider {
 
         switch (path) {
             case KEY_SHAPE_OPTIONS: {
-                if (Flags.newCustomizationPickerUi()) {
+                if (values != null) {
                     MatrixCursor cursor = new MatrixCursor(new String[]{
                             KEY_SHAPE_KEY, KEY_SHAPE_TITLE, KEY_PATH, KEY_IS_DEFAULT});
                     final String currentShape = mPrefs.get(PREF_ICON_SHAPE);
@@ -307,7 +308,7 @@ public class GridCustomizationsProxy implements ProxyProvider {
                 return 1;
             }
             case SET_SHAPE:
-                if (Flags.newCustomizationPickerUi()) {
+                if (values != null) {
                     mPrefs.put(PREF_ICON_SHAPE,
                             requireNonNullElse(values.getAsString(KEY_SHAPE_KEY), ""));
                 }
@@ -317,6 +318,7 @@ public class GridCustomizationsProxy implements ProxyProvider {
                 Boolean enabled = values != null ? values.getAsBoolean(BOOLEAN_VALUE) : null;
                 if (enabled != null) {
                     mThemeManager.setMonoThemeEnabled(enabled);
+                    PreferenceManager.getInstance(mContext).getDrawerThemedIcons().set(enabled);
                 }
                 return 1;
             }

@@ -1111,4 +1111,10 @@
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
     <string name="please_wait">Please wait…</string>
+    <string name="sleep_mode_system">System (Motorola)</string>
+    <string name="moto_navbar_category">Navigation bar (Motorola)</string>
+    <string name="moto_search_via_handle_label">Search with gesture bar</string>
+    <string name="moto_search_via_handle_description">Circle to Search via long-pressing the navigation handle. Turn off to allow hiding the gesture bar.</string>
+    <string name="moto_hide_gesture_pill_label">Hide gesture bar</string>
+    <string name="moto_hide_gesture_pill_description">Hides the bottom navigation pill (automatically disables search with gesture bar).</string>
 </resources>
