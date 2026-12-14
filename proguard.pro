@@ -12,9 +12,12 @@
 # Common rules.
 -keep class android.window.** { *; }
 -keep class android.view.** { *; }
-
 -keepclassmembers class * implements android.os.Parcelable {
   public static final ** CREATOR;
+}
+-keepclassmembers enum * {
+  public static **[] values();
+  public static ** valueOf(java.lang.String);
 }
 
 # Lawnchair specific rules.
@@ -22,11 +25,9 @@
 -keep,allowshrinking,allowoptimization class app.lawnchair.LawnchairApp { *; }
 -keep,allowshrinking,allowoptimization class app.lawnchair.LawnchairLauncher { *; }
 -keep,allowshrinking,allowoptimization class app.lawnchair.compatlib.** { *; }
-
 -keepclassmembers class app.lawnchair.compatlib.** implements android.app.ActivityOptions$OnAnimationStartedListener {
     public void onAnimationStarted(...);
 }
-
 -keepclassmembers class app.lawnchair.compatlib.** implements android.app.ActivityOptions$OnAnimationFinishedListener {
     public void onAnimationFinished(...);
 }
