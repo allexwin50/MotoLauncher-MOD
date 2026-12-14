@@ -80,8 +80,8 @@ jobs:
           echo "Found APK: $APK_PATH"
           mkdir -p dist_module
           cp -r moto-system-module/* dist_module/
-          mkdir -p dist_module/system/system_ext/priv-app/MotoLauncher3
-          cp "$APK_PATH" dist_module/system/system_ext/priv-app/MotoLauncher3/MotoLauncher3.apk
+          mkdir -p dist_module/system/system_ext/priv-app/Launcher3QuickStep
+          cp "$APK_PATH" dist_module/system/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk
           mkdir -p build/outputs/magisk
           (cd dist_module && zip -r9 ../build/outputs/magisk/MotoLauncher-System-Module.zip .)
 

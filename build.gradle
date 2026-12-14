@@ -278,6 +278,7 @@ android {
 
         moto {
             applicationId 'com.motorola.launcher3'
+            versionCode 1799000000
             dimension "channel"
             isDefault true
         }
