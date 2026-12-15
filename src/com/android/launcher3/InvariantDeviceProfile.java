@@ -617,9 +617,17 @@ public class InvariantDeviceProfile {
      */
     @VisibleForTesting
     public void setCurrentGrid(Context context, String newGridName) {
-        if (TextUtils.equals(mPrefs.get(GRID_NAME), newGridName)) return;
+        DeviceProfileOverrides dpo = DeviceProfileOverrides.INSTANCE.get(context);
+        DeviceProfileOverrides.DBGridInfo currentInfo = dpo.getGridInfo();
+        DeviceProfileOverrides.DBGridInfo targetInfo = dpo.getGridInfo(newGridName);
+        if (TextUtils.equals(mPrefs.get(GRID_NAME), newGridName)
+                && currentInfo.getNumRows() == targetInfo.getNumRows()
+                && currentInfo.getNumColumns() == targetInfo.getNumColumns()
+                && currentInfo.getNumHotseatColumns() == targetInfo.getNumHotseatColumns()) {
+            return;
+        }
         mPrefs.put(GRID_NAME, newGridName);
-        DeviceProfileOverrides.INSTANCE.get(context).setCurrentGrid(newGridName);
+        dpo.setCurrentGrid(newGridName);
         MAIN_EXECUTOR.execute(() -> {
             onConfigChanged(context.getApplicationContext());
         });

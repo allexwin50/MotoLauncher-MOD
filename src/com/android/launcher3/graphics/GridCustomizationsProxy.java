@@ -54,20 +54,18 @@ import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.model.BgDataModel;
 import com.android.launcher3.preview.PreviewLifecycleObserver;
 import com.android.launcher3.preview.PreviewSurfaceRenderer;
-import com.android.launcher3.shapes.IconShapeModel;
-import com.android.launcher3.shapes.ShapesProvider;
 import com.android.launcher3.util.ApiWrapper;
 import com.android.launcher3.util.ContentProviderProxy.ProxyProvider;
 import com.android.launcher3.util.DaggerSingletonTracker;
 import com.android.launcher3.util.Executors;
 import com.android.launcher3.util.Preconditions;
 import com.android.launcher3.util.RunnableList;
+import app.lawnchair.DeviceProfileOverrides;
 import app.lawnchair.preferences.PreferenceManager;
 import com.motorola.launcher3.MotoIconPackReceiver;
 import com.android.systemui.shared.Flags;
 
 import java.lang.ref.WeakReference;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -182,42 +180,8 @@ public class GridCustomizationsProxy implements ProxyProvider {
 
         switch (path) {
             case KEY_SHAPE_OPTIONS: {
-                if (Flags.newCustomizationPickerUi()) {
-                    MatrixCursor cursor = new MatrixCursor(new String[]{
-                            KEY_SHAPE_KEY, KEY_SHAPE_TITLE, KEY_PATH, KEY_IS_DEFAULT});
-                    final String currentShape = mPrefs.get(PREF_ICON_SHAPE);
-                    IconShapeModel[] availableShapes = ShapesProvider.INSTANCE.getIconShapes();
-
-                    if (availableShapes.length == 0) {
-                        // This is unexpected as we should always provide at least 1 default shape.
-                        Log.e(TAG, "query: No icon shape options are available"
-                                + ", returning null.");
-                        return null;
-                    } else {
-                        Log.d(TAG, "query: Found " + availableShapes.length
-                                + " available shape options");
-                    }
-
-                    // Assign first available shape as default if current shape doesn't exist.
-                    boolean doesCurrentShapeExist = Arrays.stream(availableShapes)
-                            .anyMatch(shape -> shape.getKey().equals(currentShape));
-                    String selectedShape = !TextUtils.isEmpty(currentShape) && doesCurrentShapeExist
-                            ? currentShape
-                            : availableShapes[0].getKey();
-
-                    for (IconShapeModel shape : availableShapes) {
-                        cursor.newRow()
-                                .add(KEY_SHAPE_KEY, shape.getKey())
-                                .add(KEY_SHAPE_TITLE, mContext.getString(shape.getTitleId()))
-                                .add(KEY_PATH, shape.getPathString())
-                                .add(KEY_IS_DEFAULT, shape.getKey().equals(selectedShape));
-                    }
-                    return cursor;
-                } else  {
-                    Log.w(TAG, "query: Shape options queried outside of flag"
-                            + ", returning null.");
-                    return null;
-                }
+                // Icon shapes are managed natively by Motorola Personalize RRO overlays
+                return null;
             }
             case KEY_LIST_OPTIONS: {
                 MatrixCursor cursor = new MatrixCursor(new String[]{
@@ -231,20 +195,34 @@ public class GridCustomizationsProxy implements ProxyProvider {
                     Log.d(TAG, "query: Found " + gridOptionList.size()
                             + " available grid options.");
                 }
-                if (com.android.launcher3.Flags.oneGridSpecs()) {
-                    gridOptionList.sort(Comparator
-                            .comparingInt((GridOption option) -> option.numColumns)
-                            .reversed());
+                gridOptionList.sort(Comparator
+                        .comparingInt((GridOption option) -> option.numColumns)
+                        .thenComparingInt(option -> option.numRows));
+                boolean hasExactMatch = false;
+                for (GridOption opt : gridOptionList) {
+                    if (mIdp.numColumns == opt.numColumns && mIdp.numRows == opt.numRows) {
+                        hasExactMatch = true;
+                        break;
+                    }
                 }
+                String fallbackGridName = hasExactMatch
+                        ? null
+                        : DeviceProfileOverrides.INSTANCE.get(mContext).getCurrentGridName();
                 for (GridOption gridOption : gridOptionList) {
+                    String title = !TextUtils.isEmpty(gridOption.gridTitle)
+                            ? gridOption.gridTitle
+                            : (gridOption.numColumns + "x" + gridOption.numRows);
+                    boolean isDefault = hasExactMatch
+                            ? (mIdp.numColumns == gridOption.numColumns
+                                    && mIdp.numRows == gridOption.numRows)
+                            : TextUtils.equals(gridOption.name, fallbackGridName);
                     cursor.newRow()
                             .add(KEY_NAME, gridOption.name)
-                            .add(KEY_GRID_TITLE, gridOption.gridTitle)
+                            .add(KEY_GRID_TITLE, title)
                             .add(KEY_ROWS, gridOption.numRows)
                             .add(KEY_COLS, gridOption.numColumns)
                             .add(KEY_PREVIEW_COUNT, 1)
-                            .add(KEY_IS_DEFAULT, mIdp.numColumns == gridOption.numColumns
-                                    && mIdp.numRows == gridOption.numRows)
+                            .add(KEY_IS_DEFAULT, isDefault)
                             .add(KEY_GRID_ICON_ID, gridOption.gridIconId);
                 }
                 return cursor;
@@ -281,13 +259,28 @@ public class GridCustomizationsProxy implements ProxyProvider {
     public int handleUpdate(@NonNull String path, ContentValues values) {
         switch (path) {
             case KEY_DEFAULT_GRID: {
+                if (values == null) {
+                    return 0;
+                }
                 String gridName = values.getAsString(KEY_NAME);
                 gridName = gridName == null ? values.getAsString(KEY_GRID_NAME) : gridName;
-                // Verify that this is a valid grid option
+                Integer reqCols = values.getAsInteger(KEY_COLS);
+                Integer reqRows = values.getAsInteger(KEY_ROWS);
+                // Verify that this is a valid grid option (by name, title, or cols/rows)
                 GridOption match = null;
                 for (GridOption option : mIdp.parseAllGridOptions(mContext)) {
                     String name = option.name;
-                    if (name != null && name.equals(gridName)) {
+                    String title = !TextUtils.isEmpty(option.gridTitle)
+                            ? option.gridTitle
+                            : (option.numColumns + "x" + option.numRows);
+                    if (gridName != null && (gridName.equals(name)
+                            || gridName.equalsIgnoreCase(title)
+                            || gridName.equalsIgnoreCase(option.numColumns + "_by_" + option.numRows))) {
+                        match = option;
+                        break;
+                    }
+                    if (reqCols != null && reqRows != null
+                            && option.numColumns == reqCols && option.numRows == reqRows) {
                         match = option;
                         break;
                     }
@@ -295,7 +288,7 @@ public class GridCustomizationsProxy implements ProxyProvider {
                 if (match == null) {
                     return 0;
                 }
-                mIdp.setCurrentGrid(mContext, gridName);
+                mIdp.setCurrentGrid(mContext, match.name);
 
                 LauncherModel launcherModel = LauncherAppState.getInstance(mContext).getModel();
                 if (Flags.newCustomizationPickerUi() && launcherModel.isActive()) {

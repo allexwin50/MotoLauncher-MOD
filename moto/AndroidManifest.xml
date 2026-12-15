@@ -13,6 +13,11 @@
 
     <!-- Motorola system integration permissions -->
     <permission
+        android:name="${applicationId}.permission.GRID_CONTROL"
+        android:protectionLevel="signatureOrSystem"
+        tools:replace="android:protectionLevel"
+        tools:remove="android:knownCerts" />
+    <permission
         android:name="${applicationId}.permission.ACCESS_LAUNCHER_DATA"
         android:protectionLevel="signatureOrSystem" />
     <permission

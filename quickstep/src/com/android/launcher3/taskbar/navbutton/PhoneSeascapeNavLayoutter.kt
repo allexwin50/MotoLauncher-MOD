@@ -63,7 +63,11 @@ class PhoneSeascapeNavLayoutter(
         startContextualContainer.removeAllViews()
 
         val roundedCornerContentMargin =
-            resources.getDimensionPixelSize(R.dimen.taskbar_phone_rounded_corner_content_margin)
+            try {
+                resources.getDimensionPixelSize(R.dimen.taskbar_phone_rounded_corner_content_margin)
+            } catch (_: Resources.NotFoundException) {
+                0
+            }
         val contentPadding = resources.getDimensionPixelSize(R.dimen.taskbar_phone_content_padding)
         repositionContextualContainer(
             startContextualContainer,

@@ -66,9 +66,7 @@ public class LauncherProvider extends ContentProvider {
             "com.motorola.launcherconfig",
             "com.motorola.launcher3",
             "com.android.systemui",
-            "com.android.settings",
-            "com.android.wallpaper",
-            "com.google.android.apps.wallpaper"
+            "com.android.settings"
     ));
 
     private void enforceAuthorizedCaller(boolean isWrite) {

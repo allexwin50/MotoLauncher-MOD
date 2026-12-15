@@ -46,13 +46,11 @@ import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreferenceWithPreview
-import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.preferences.navigation.Predictions
-import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
 
 object AppDrawerRoutes {
@@ -67,7 +65,6 @@ fun AppDrawerPreferences(
     val prefs2 = preferenceManager2()
     val context = LocalContext.current
     val resources = context.resources
-    val isFoldable = InvariantDeviceProfile.deviceType == InvariantDeviceProfile.TYPE_MULTI_DISPLAY
 
     PreferenceLayout(
         label = stringResource(id = R.string.app_drawer_label),
@@ -114,37 +111,7 @@ fun AppDrawerPreferences(
                 adapter = prefs2.appDrawerSearchBarBackground.getAdapter(),
             )
         }
-        PreferenceGroup(heading = stringResource(id = R.string.grid)) {
-            val drawerColumnsAdapter = prefs2.drawerColumns.getAdapter()
-            val drawerColumnsUnfoldedAdapter = prefs2.drawerColumnsUnfolded.getAdapter()
-            if (isFoldable) {
-                SliderPreference(
-                    label = stringResource(id = R.string.state_folded, stringResource(id = R.string.app_drawer_columns)),
-                    adapter = drawerColumnsAdapter,
-                    step = 1,
-                    valueRange = 3..10,
-                )
-                SliderPreference(
-                    label = stringResource(id = R.string.state_unfolded, stringResource(id = R.string.app_drawer_columns)),
-                    adapter = drawerColumnsUnfoldedAdapter,
-                    step = 1,
-                    valueRange = 3..10,
-                )
-                ExpandAndShrink(
-                    visible = drawerColumnsAdapter.state.value > drawerColumnsUnfoldedAdapter.state.value,
-                ) {
-                    WarningPreference(
-                        text = stringResource(id = R.string.foldable_columns_error),
-                    )
-                }
-            } else {
-                SliderPreference(
-                    label = stringResource(id = R.string.app_drawer_columns),
-                    adapter = drawerColumnsAdapter,
-                    step = 1,
-                    valueRange = 3..10,
-                )
-            }
+        PreferenceGroup(heading = stringResource(id = R.string.layout)) {
             SliderPreference(
                 adapter = prefs2.drawerCellHeightFactor.getAdapter(),
                 label = stringResource(id = R.string.row_height_label),

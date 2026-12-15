@@ -56,11 +56,6 @@ fun ExperimentalFeaturesPreferences(
             heading = stringResource(R.string.workspace_label),
         ) {
             SwitchPreference(
-                adapter = prefs.workspaceIncreaseMaxGridSize.getAdapter(),
-                label = stringResource(id = R.string.workspace_increase_max_grid_size_label),
-                description = stringResource(id = R.string.workspace_increase_max_grid_size_description),
-            )
-            SwitchPreference(
                 adapter = prefs2.showDeckLayout.getAdapter(),
                 label = stringResource(R.string.show_deck_layout),
                 description = stringResource(R.string.show_deck_layout_description),

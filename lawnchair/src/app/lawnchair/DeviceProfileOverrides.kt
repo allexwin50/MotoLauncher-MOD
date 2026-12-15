@@ -41,7 +41,8 @@ class DeviceProfileOverrides @Inject constructor(
 
     fun getGridName(gridInfo: DBGridInfo): String {
         val match = predefinedGrids
-            .firstOrNull { it.first.numRows >= gridInfo.numRows && it.first.numColumns >= gridInfo.numColumns }
+            .firstOrNull { it.first.numRows == gridInfo.numRows && it.first.numColumns == gridInfo.numColumns }
+            ?: predefinedGrids.firstOrNull { it.first.numRows >= gridInfo.numRows && it.first.numColumns >= gridInfo.numColumns }
             ?: predefinedGrids.last()
         return match.second
     }
@@ -117,9 +118,9 @@ class DeviceProfileOverrides @Inject constructor(
             deviceType: Int,
             previewOverrides: PreviewOverrides,
         ) : this(
-            numAllAppsColumns = prefs2.drawerColumns.firstCached(gridOption = defaultGrid),
-            numFolderRows = prefs.folderRows.get(defaultGrid),
-            numFolderColumns = prefs2.folderColumns.firstCached(gridOption = defaultGrid),
+            numAllAppsColumns = defaultGrid.numAllAppsColumns,
+            numFolderRows = defaultGrid.numFolderRows[INDEX_DEFAULT],
+            numFolderColumns = defaultGrid.numFolderColumns[INDEX_DEFAULT],
 
             iconSizeFactor = prefs2.homeIconSizeFactor.firstCached(),
             allAppsIconSizeFactor = prefs2.drawerIconSizeFactor.firstCached(),
