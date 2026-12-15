@@ -846,8 +846,8 @@ class PreferenceManager2 @Inject constructor(
 
     val sleepMode = preference(
         key = stringPreferencesKey(name = "sleep_mode"),
-        defaultValue = SleepMode.AUTO,
-        parse = { SleepMode.fromString(it) ?: SleepMode.AUTO },
+        defaultValue = SleepMode.SYSTEM,
+        parse = { SleepMode.fromString(it) ?: SleepMode.SYSTEM },
         save = { it.toString() },
     )
 

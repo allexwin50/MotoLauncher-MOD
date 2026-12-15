@@ -16,11 +16,17 @@
 
 package app.lawnchair.ui.preferences.components
 
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -38,9 +44,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.bundleOf
-import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
-import app.lawnchair.util.lifecycleState
 import com.android.launcher3.R
 import com.android.launcher3.notification.NotificationListener
 import com.android.launcher3.settings.SettingsActivity.EXTRA_FRAGMENT_ARGS
@@ -51,6 +56,9 @@ import com.android.launcher3.util.SettingsCache.NOTIFICATION_BADGING_URI
 import com.google.android.msdl.data.model.MSDLToken
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
+
+private const val ACTION_MOTO_NOTIFICATION_BADGE = "com.motorola.intent.action.NOTIFICATION_BADGE"
+private const val KEY_ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"
 
 @Composable
 fun NotificationDotsPreference(
@@ -80,18 +88,26 @@ fun NotificationDotsPreference(
                         .size(24.dp),
                     painter = painterResource(id = R.drawable.ic_warning),
                     contentDescription = "",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75F),
                 )
             }
         } else {
             null
         },
         onClick = {
+            mMSDLPlayerWrapper.playToken(MSDLToken.TAP_HIGH_EMPHASIS)
             if (showWarning) {
-                mMSDLPlayerWrapper.playToken(MSDLToken.FAILURE)
                 showPermissionDialog = true
             } else {
-                mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+                val motoIntent = Intent(ACTION_MOTO_NOTIFICATION_BADGE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (context.packageManager.resolveActivity(motoIntent, 0) != null) {
+                    try {
+                        context.startActivity(motoIntent)
+                        return@PreferenceTemplate
+                    } catch (_: Throwable) {
+                    }
+                }
                 val extras = bundleOf(EXTRA_FRAGMENT_HIGHLIGHT_KEY to "notification_badging")
                 val intent = Intent("android.settings.NOTIFICATION_SETTINGS")
                     .putExtra(EXTRA_FRAGMENT_ARGS, extras)
@@ -114,7 +130,6 @@ fun NotificationAccessConfirmation(
 ) {
     val context = LocalContext.current
     val appName = stringResource(id = R.string.derived_app_name)
-
     PermissionDialog(
         title = stringResource(id = R.string.missing_notification_access_label),
         modifier = modifier,
@@ -124,14 +139,12 @@ fun NotificationAccessConfirmation(
         onDismiss = onDismissRequest,
         onGoToSettings = {
             onDismissRequest()
-
             val cn = ComponentName(context, NotificationListener::class.java)
             val showFragmentArgs = Bundle()
             showFragmentArgs.putString(
                 EXTRA_FRAGMENT_HIGHLIGHT_KEY,
                 cn.flattenToString(),
             )
-
             val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra(EXTRA_FRAGMENT_HIGHLIGHT_KEY, cn.flattenToString())
@@ -141,43 +154,124 @@ fun NotificationAccessConfirmation(
     )
 }
 
+private fun readNotificationBadgingEnabled(context: Context): Boolean {
+    return try {
+        Settings.Secure.getInt(context.contentResolver, "notification_badging", 1) == 1
+    } catch (_: Throwable) {
+        SettingsCache.INSTANCE.get(context).getValue(NOTIFICATION_BADGING_URI)
+    }
+}
+
 fun notificationDotsEnabled(context: Context) = callbackFlow {
-    val observer = SettingsCache.OnChangeListener {
-        val enabled = SettingsCache.INSTANCE.get(context).getValue(NOTIFICATION_BADGING_URI)
-        trySend(enabled)
+    val emitCurrent = {
+        trySend(readNotificationBadgingEnabled(context))
     }
     val settingsCache = SettingsCache.INSTANCE.get(context)
-    observer.onSettingsChanged(false)
-    settingsCache.register(NOTIFICATION_BADGING_URI, observer)
-    awaitClose { settingsCache.unregister(NOTIFICATION_BADGING_URI, observer) }
+    val cacheListener = SettingsCache.OnChangeListener { emitCurrent() }
+    val contentObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            emitCurrent()
+        }
+    }
+    emitCurrent()
+    settingsCache.register(NOTIFICATION_BADGING_URI, cacheListener)
+    try {
+        context.contentResolver.registerContentObserver(
+            NOTIFICATION_BADGING_URI,
+            false,
+            contentObserver,
+        )
+    } catch (_: Throwable) {
+    }
+    awaitClose {
+        settingsCache.unregister(NOTIFICATION_BADGING_URI, cacheListener)
+        try {
+            context.contentResolver.unregisterContentObserver(contentObserver)
+        } catch (_: Throwable) {
+        }
+    }
 }
 
 fun isNotificationServiceEnabled(context: Context): Boolean {
-    val enabledListeners = Settings.Secure.getString(
-        context.contentResolver,
-        "enabled_notification_listeners",
-    )
     val myListener = ComponentName(context, NotificationListener::class.java)
-    return enabledListeners != null &&
-        (
-            enabledListeners.contains(myListener.flattenToString()) ||
-                enabledListeners.contains(myListener.flattenToShortString())
+
+    var granted = false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        try {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            if (nm != null && nm.isNotificationListenerAccessGranted(myListener)) {
+                granted = true
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    if (!granted && NotificationListener.getInstanceIfConnected() != null) {
+        granted = true
+    }
+
+    if (!granted) {
+        val enabledListeners = try {
+            Settings.Secure.getString(
+                context.contentResolver,
+                KEY_ENABLED_NOTIFICATION_LISTENERS,
             )
+        } catch (_: Throwable) {
+            null
+        }
+        granted = enabledListeners != null &&
+            (
+                enabledListeners.contains(myListener.flattenToString()) ||
+                    enabledListeners.contains(myListener.flattenToShortString())
+                )
+    }
+
+    if (granted && NotificationListener.getInstanceIfConnected() == null) {
+        try {
+            NotificationListenerService.requestRebind(myListener)
+        } catch (_: Throwable) {
+        }
+    }
+
+    return granted
 }
 
 @Composable
 fun notificationServiceEnabled(): Boolean {
     val context = LocalContext.current
+    var enabled by remember { mutableStateOf(isNotificationServiceEnabled(context)) }
 
-    val enabledState = remember { mutableStateOf(isNotificationServiceEnabled(context)) }
-    val resumed = lifecycleState().isAtLeast(Lifecycle.State.RESUMED)
+    LifecycleResumeEffect(Unit) {
+        enabled = isNotificationServiceEnabled(context)
+        onPauseOrDispose { }
+    }
 
-    if (resumed) {
-        DisposableEffect(null) {
-            enabledState.value = isNotificationServiceEnabled(context)
-            onDispose { }
+    DisposableEffect(context) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                enabled = isNotificationServiceEnabled(context)
+            }
+        }
+        try {
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(KEY_ENABLED_NOTIFICATION_LISTENERS),
+                false,
+                observer,
+            )
+            context.contentResolver.registerContentObserver(
+                NOTIFICATION_BADGING_URI,
+                false,
+                observer,
+            )
+        } catch (_: Throwable) {
+        }
+        onDispose {
+            try {
+                context.contentResolver.unregisterContentObserver(observer)
+            } catch (_: Throwable) {
+            }
         }
     }
 
-    return enabledState.value
+    return enabled
 }

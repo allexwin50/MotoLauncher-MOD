@@ -149,11 +149,11 @@ class PreferenceManager @Inject constructor(
     val recentActionOrder = StringPref("pref_recentActionOrder", "0,1,2,3,4", recreate)
 
     private val fontCache = FontCache.INSTANCE.get(context)
-    val fontWorkspace = FontPref("pref_workspaceFont", fontCache.uiText, recreate)
-    val fontHeading = FontPref("pref_fontHeading", fontCache.uiRegular, recreate)
-    val fontHeadingMedium = FontPref("pref_fontHeadingMedium", fontCache.uiMedium, recreate)
-    val fontBody = FontPref("pref_fontBody", fontCache.uiText, recreate)
-    val fontBodyMedium = FontPref("pref_fontBodyMedium", fontCache.uiTextMedium, recreate)
+    val fontWorkspace = FontPref("pref_workspaceFont", fontCache.systemRegular, recreate)
+    val fontHeading = FontPref("pref_fontHeading", fontCache.systemRegular, recreate)
+    val fontHeadingMedium = FontPref("pref_fontHeadingMedium", fontCache.systemMedium, recreate)
+    val fontBody = FontPref("pref_fontBody", fontCache.systemRegular, recreate)
+    val fontBodyMedium = FontPref("pref_fontBodyMedium", fontCache.systemMedium, recreate)
 
     // TODO REMOVE
     val deviceSearch = BoolPref("device_search", false, recreate)

@@ -70,6 +70,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import app.lawnchair.util.TaskUtilLockState;
+import com.motorola.launcher3.MotoSystemSettings;
 
 /**
  * Represents a system shortcut that can be shown for a recent task. Appears as a single entry in
@@ -283,16 +284,14 @@ public interface TaskShortcutFactory {
         }
 
         private ActivityOptions makeLaunchOptions(RecentsViewContainer container) {
-            ActivityOptions activityOptions = ActivityOptions.makeBasic();
-            activityOptions.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
-            // Arbitrary bounds only because freeform is in dev mode right now
             final View decorView = container.getWindow().getDecorView();
             final WindowInsets insets = decorView.getRootWindowInsets();
-            final Rect r = new Rect(0, 0, decorView.getWidth() / 2, decorView.getHeight() / 2);
-            r.offsetTo(insets.getSystemWindowInsetLeft() + 50,
-                    insets.getSystemWindowInsetTop() + 50);
-            activityOptions.setLaunchBounds(r);
-            return activityOptions;
+            final int insetLeft = insets != null ? insets.getSystemWindowInsetLeft() : 0;
+            final int insetTop = insets != null ? insets.getSystemWindowInsetTop() : 0;
+            final Rect r = new Rect(0, 0, Math.max(300, decorView.getWidth() / 2),
+                    Math.max(400, decorView.getHeight() / 2));
+            r.offsetTo(insetLeft + 50, insetTop + 50);
+            return MotoSystemSettings.createMotoFreeformOptions(container.asContext(), r);
         }
     }
 
@@ -413,15 +412,13 @@ public interface TaskShortcutFactory {
             }
 
             return Collections.singletonList(new FreeformSystemShortcut(
-                    R.drawable.ic_caption_desktop_button_foreground,
-                    R.string.recent_task_option_freeform, container, taskContainer,
+                    R.drawable.ic_moto_freeform,
+                    R.string.moto_open_in_popout, container, taskContainer,
                     LAUNCHER_SYSTEM_SHORTCUT_FREE_FORM_TAP));
         }
 
         private boolean isAvailable(RecentsViewContainer container) {
-            return Settings.Global.getInt(
-                    container.asContext().getContentResolver(),
-                    Settings.Global.DEVELOPMENT_ENABLE_FREEFORM_WINDOWS_SUPPORT, 0) != 0
+            return MotoSystemSettings.isMotoFreeformAvailable(container.asContext())
                     && !DesktopModeStatus.canEnterDesktopMode(container.asContext());
         }
     };

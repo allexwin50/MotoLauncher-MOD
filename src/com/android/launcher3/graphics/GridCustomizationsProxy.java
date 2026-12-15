@@ -63,6 +63,7 @@ import com.android.launcher3.util.Executors;
 import com.android.launcher3.util.Preconditions;
 import com.android.launcher3.util.RunnableList;
 import app.lawnchair.preferences.PreferenceManager;
+import com.motorola.launcher3.MotoIconPackReceiver;
 import com.android.systemui.shared.Flags;
 
 import java.lang.ref.WeakReference;
@@ -323,7 +324,7 @@ public class GridCustomizationsProxy implements ProxyProvider {
                 return 1;
             }
             case RELOAD_ICON: {
-                LauncherAppState.getInstance(mContext).getModel().forceReload();
+                MotoIconPackReceiver.syncFromMotoSettings(mContext, true);
                 return 1;
             }
             default:

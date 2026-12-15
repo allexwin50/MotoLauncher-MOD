@@ -1,8 +1,11 @@
 package app.lawnchair.icons
 
 import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
 import android.util.Log
 import app.lawnchair.icons.shape.IconShape
+import app.lawnchair.icons.shape.IconShapeManager
 import app.lawnchair.icons.shape.PathShapeDelegate
 import app.lawnchair.preferences.PreferenceChangeListener
 import app.lawnchair.preferences.PreferenceManager
@@ -19,6 +22,8 @@ import com.android.launcher3.icons.mono.ThemedIconDrawable
 import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.LooperExecutor
+import com.android.quickstep.RecentsModel
+import com.motorola.launcher3.MotoSystemSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
@@ -115,34 +120,51 @@ constructor(
         }
     }
 
+    fun refreshThemeState() {
+        uiExecutor.execute { verifyIconState() }
+    }
+
     override fun verifyIconState() {
         val newState = parseIconStateV2(iconState)
         if (newState == iconState) return
         iconState = newState
-
         listeners.forEach { it.onThemeChanged() }
+        try {
+            RecentsModel.INSTANCE.get(context).onThemeChanged()
+        } catch (_: Throwable) {
+        }
     }
 
     private fun prefs1State(): String = statePrefs1.joinToString(",") { it.get().toString() }
 
     private fun parseIconStateV2(oldState: IconState?): IconState {
+        val usePersonalizeShape = MotoSystemSettings.isPersonalizeInstalled(context)
         val currentAppShape: IconShape = try {
-            prefs2.iconShape.firstCached()
+            if (usePersonalizeShape) {
+                IconShapeManager.getSystemIconShape(context)
+            } else {
+                prefs2.iconShape.firstCached()
+            }
         } catch (e: Exception) {
             Log.d(TAG, "Error getting icon shape", e)
             IconShape.Circle
         }
-
         val currentFolderShape: IconShape = try {
-            prefs2.folderShape.firstCached()
+            if (usePersonalizeShape) {
+                IconShapeManager.getSystemIconShape(context)
+            } else {
+                prefs2.folderShape.firstCached()
+            }
         } catch (e: Exception) {
             Log.d(TAG, "Error getting folder shape", e)
             IconShape.Circle
         }
-
         val currentPrefs1State = prefs1State()
-        val appShapeKey = currentAppShape.getHashString() + currentPrefs1State
-        val folderShapeKey = currentFolderShape.getHashString() + currentPrefs1State
+        val appShapeHash = currentAppShape.getHashString()
+        val folderShapeHash = currentFolderShape.getHashString()
+        val appShapeKey = appShapeHash + currentPrefs1State
+        val folderShapeKey = folderShapeHash + currentPrefs1State
+
         val themeController = iconControllerFactory.createThemeController()?.let {
             if (prefs1.forceIconMonochrome.get()) {
                 FORCED_MONO_THEME_CONTROLLER
@@ -156,17 +178,31 @@ constructor(
             } else {
                 ""
             }
-        val combinedKey = "$appShapeKey:$folderShapeKey:$themedColorsKey"
+        val accent500 = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try { context.getColor(android.R.color.system_accent1_500) } catch (_: Throwable) { 0 }
+        } else {
+            0
+        }
+        val accent100 = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try { context.getColor(android.R.color.system_accent1_100) } catch (_: Throwable) { 0 }
+        } else {
+            0
+        }
+        val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val overlayHash = MotoSystemSettings.getThemeOverlayKey(context).hashCode()
+        val combinedKey = "$appShapeKey:$folderShapeKey:$themedColorsKey:$accent500:$accent100:$nightMode:$overlayHash"
 
+        val oldAppHash = (oldState?.iconShape as? PathShapeDelegate)?.iconShape?.getHashString()
         val appShape =
-            if (oldState != null && (oldState.iconShape as? PathShapeDelegate)?.iconShape == currentAppShape) {
+            if (oldState != null && oldAppHash == appShapeHash) {
                 oldState.iconShape
             } else {
                 PathShapeDelegate(currentAppShape)
             }
 
+        val oldFolderHash = (oldState?.folderShape as? PathShapeDelegate)?.iconShape?.getHashString()
         val folderShape =
-            if (oldState != null && (oldState.folderShape as? PathShapeDelegate)?.iconShape == currentFolderShape) {
+            if (oldState != null && oldFolderHash == folderShapeHash) {
                 oldState.folderShape
             } else {
                 PathShapeDelegate(currentFolderShape)

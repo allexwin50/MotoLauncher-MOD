@@ -12,6 +12,7 @@ import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.util.lookupLifecycleOwner
 import app.lawnchair.util.runOnMainThread
 import com.android.launcher3.R
+import com.motorola.launcher3.MotoSystemSettings
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
 import com.android.launcher3.dagger.LauncherAppSingleton
@@ -83,6 +84,12 @@ class FontManager @Inject constructor(
 
             val gsfAxes = GoogleSansFlexVariableFont.axesFor(fontFamily)
             if (gsfAxes != null) {
+                if (MotoSystemSettings.isPersonalizeInstalled(context)) {
+                    val weight = gsfAxes[FontAxes.WEIGHT] ?: 400f
+                    val sysFont = if (weight >= 500f) fontCache.systemMedium else fontCache.systemRegular
+                    applyFont(textView, sysFont)
+                    return
+                }
                 val font = variableFonts.getOrPut(fontFamily!!) {
                     fontCache.googleSansFlexVariable(gsfAxes)
                 }
@@ -100,7 +107,15 @@ class FontManager @Inject constructor(
     @JvmOverloads
     fun setCustomFont(textView: TextView, @IdRes type: Int, style: Int = -1) {
         val spec = specMap[type] ?: return
-        applyFont(textView, spec.font.createWithWeight(style), spec.fallback)
+        val font = if (MotoSystemSettings.isPersonalizeInstalled(context)) {
+            val isMedium = type == R.id.font_button ||
+                type == R.id.font_heading_medium ||
+                type == R.id.font_body_medium
+            (if (isMedium) fontCache.systemMedium else fontCache.systemRegular).createWithWeight(style)
+        } else {
+            spec.font.createWithWeight(style)
+        }
+        applyFont(textView, font, spec.fallback)
     }
 
     private fun applyFont(textView: TextView, font: FontCache.Font, fallback: Typeface? = null) {

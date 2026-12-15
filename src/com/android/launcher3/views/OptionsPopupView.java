@@ -62,6 +62,7 @@ import java.util.List;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.ui.popup.LauncherOptionsPopup;
+import com.motorola.launcher3.MotoSystemSettings;
 
 /**
  * Popup shown on long pressing an empty space in launcher
@@ -259,6 +260,17 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
                     : launcher.getString(R.string.msg_disabled_by_admin);
             Toast.makeText(launcher, message, Toast.LENGTH_SHORT).show();
             return false;
+        }
+        Intent personalizeIntent = MotoSystemSettings.createPersonalizeIntent(launcher);
+        if (personalizeIntent != null) {
+            personalizeIntent
+                    .putExtra(EXTRA_WALLPAPER_OFFSET,
+                            launcher.getWorkspace().getWallpaperOffsetForCenterPage())
+                    .putExtra(EXTRA_WALLPAPER_LAUNCH_SOURCE, "app_launched_launcher");
+            if (launcher.startActivitySafely(v, personalizeIntent,
+                    placeholderInfo(personalizeIntent)) != null) {
+                return true;
+            }
         }
         Intent intent = new Intent(Intent.ACTION_SET_WALLPAPER)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)

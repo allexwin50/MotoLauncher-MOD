@@ -349,6 +349,8 @@ class LawnchairIconProvider @Inject constructor(
 
         private val motoSettingsObserver = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
+                (themeManager as? LawnchairThemeManager)?.refreshThemeState()
+                updateSystemState()
                 MotoIconPackReceiver.syncFromMotoSettings(context, forceReloadEvenIfUnchanged = true)
             }
         }
@@ -372,6 +374,11 @@ class LawnchairIconProvider @Inject constructor(
             try {
                 context.contentResolver.registerContentObserver(
                     Settings.Secure.getUriFor(MotoSystemSettings.KEY_PREF_ICON_PACK),
+                    false,
+                    motoSettingsObserver,
+                )
+                context.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(MotoSystemSettings.KEY_THEME_OVERLAY_PACKAGES),
                     false,
                     motoSettingsObserver,
                 )

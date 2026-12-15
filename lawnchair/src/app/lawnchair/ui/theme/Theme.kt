@@ -93,12 +93,22 @@ fun getColorScheme(darkTheme: Boolean): ColorScheme {
     if (LocalInspectionMode.current) return getPreviewColorScheme(darkTheme)
 
     val context = LocalContext.current
+    val themeProvider = remember(context) { ThemeProvider.INSTANCE.get(context) }
+    var schemeRevision by remember { mutableStateOf(0) }
+    DisposableEffect(themeProvider) {
+        val listener = object : ThemeProvider.ColorSchemeChangeListener {
+            override fun onColorSchemeChanged() {
+                schemeRevision++
+            }
+        }
+        themeProvider.addListener(listener)
+        onDispose { themeProvider.removeListener(listener) }
+    }
     val preferenceManager2 = preferenceManager2()
     val accentColor by preferenceManager2.accentColor.asState()
     val colorStyle by preferenceManager2.colorStyle.asState()
-
-    val colorScheme = remember(accentColor, colorStyle.style) {
-        ThemeProvider.INSTANCE.get(context).colorScheme
+    val colorScheme = remember(accentColor, colorStyle.style, schemeRevision) {
+        themeProvider.colorScheme
     }
 
     return colorScheme.toComposeColorScheme(isDark = darkTheme)

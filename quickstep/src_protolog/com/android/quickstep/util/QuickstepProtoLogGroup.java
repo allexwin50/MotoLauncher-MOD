@@ -43,11 +43,6 @@ public enum QuickstepProtoLogGroup implements IProtoLogGroup {
     private final @NonNull String mTag;
 
     public static boolean isProtoLogInitialized() {
-        if (!Variables.sIsInitialized) {
-            Log.w(Constants.TAG,
-                    "Attempting to log to ProtoLog before initializing it.",
-                    new IllegalStateException());
-        }
         return Variables.sIsInitialized;
     }
 
@@ -129,8 +124,8 @@ public enum QuickstepProtoLogGroup implements IProtoLogGroup {
 
         private static final boolean DEBUG_ACTIVE_GESTURE = false;
         private static final boolean DEBUG_RECENTS_WINDOW = false;
-        private static final boolean DEBUG_STATE_MANAGER = true; // b/279059025, b/325463989
-        private static final boolean DEBUG_OVERVIEW_COMMAND_HELPER = true;
+        private static final boolean DEBUG_STATE_MANAGER = false; // b/279059025, b/325463989
+        private static final boolean DEBUG_OVERVIEW_COMMAND_HELPER = false;
 
         private static final int LOG_START_ID =
                 (int) (UUID.nameUUIDFromBytes(QuickstepProtoLogGroup.class.getName().getBytes())

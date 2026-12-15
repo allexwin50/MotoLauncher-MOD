@@ -20,6 +20,8 @@ import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.SettingsCache.NOTIFICATION_BADGING_URI;
 
 import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.os.Build;
 import android.app.Dialog;
 import android.content.ComponentName;
 import android.content.Context;
@@ -132,14 +134,26 @@ public class NotificationDotsPreference extends Preference
 
         boolean serviceEnabled = true;
         if (enabled) {
-            // Check if the listener is enabled or not.
-            String enabledListeners = Settings.Secure.getString(
-                    getContext().getContentResolver(), NOTIFICATION_ENABLED_LISTENERS);
             ComponentName myListener =
                     new ComponentName(getContext(), NotificationListener.class);
-            serviceEnabled = enabledListeners != null &&
-                    (enabledListeners.contains(myListener.flattenToString()) ||
-                            enabledListeners.contains(myListener.flattenToShortString()));
+            serviceEnabled = false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                NotificationManager nm =
+                        getContext().getSystemService(NotificationManager.class);
+                if (nm != null && nm.isNotificationListenerAccessGranted(myListener)) {
+                    serviceEnabled = true;
+                }
+            }
+            if (!serviceEnabled && NotificationListener.getInstanceIfConnected() != null) {
+                serviceEnabled = true;
+            }
+            if (!serviceEnabled) {
+                String enabledListeners = Settings.Secure.getString(
+                        getContext().getContentResolver(), NOTIFICATION_ENABLED_LISTENERS);
+                serviceEnabled = enabledListeners != null &&
+                        (enabledListeners.contains(myListener.flattenToString()) ||
+                                enabledListeners.contains(myListener.flattenToShortString()));
+            }
             if (!serviceEnabled) {
                 summary = R.string.title_missing_notification_access;
             }

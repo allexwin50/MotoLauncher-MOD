@@ -25,6 +25,12 @@ class IconPackProvider @Inject constructor(
 
     private val iconPacks = mutableMapOf<String, IconPack?>()
 
+    fun clearCache() {
+        synchronized(iconPacks) {
+            iconPacks.clear()
+        }
+    }
+
     fun getIconPackOrSystem(packageName: String): IconPack? {
         if (packageName.isEmpty()) return SystemIconPack(context, packageName)
         return getIconPack(packageName)

@@ -83,7 +83,7 @@ class DeviceConfigWrapper private constructor(propReader: PropReader) {
             "Percentage of gesture slop region to trigger the extended long press duration."
         )
 
-    val animateLpnh = propReader.get("ANIMATE_LPNH", false, "Animates navbar when long pressing")
+    val animateLpnh = propReader.get("ANIMATE_LPNH", true, "Animates navbar when long pressing")
 
     val shrinkNavHandleOnPress =
         propReader.get(

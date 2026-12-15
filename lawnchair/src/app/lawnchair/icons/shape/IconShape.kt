@@ -30,6 +30,7 @@ import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.GraphicsUtils
 import com.android.launcher3.shapes.ShapesProvider
+import com.motorola.launcher3.MotoSystemSettings
 import kotlin.apply
 
 /**
@@ -89,7 +90,19 @@ sealed class IconShape {
             findNearestShape()
         }
 
-        override fun getMaskPath(): Path = nearestShape.getMaskPath()
+        override fun getMaskPath(): Path {
+            val livePath = MotoSystemSettings.getActiveSystemIconMaskPath(context)
+            if (!livePath.isNullOrBlank()) {
+                try {
+                    val parsed = PathParser.createPathFromPathData(livePath)
+                    if (parsed != null && !parsed.isEmpty) {
+                        return parsed
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+            return nearestShape.getMaskPath()
+        }
 
         override val key = "system"
 
@@ -133,12 +146,23 @@ sealed class IconShape {
          * fixed marker for raw path-based system masks.
          */
         override fun getHashString(): String {
+            val rroPkg = MotoSystemSettings.getActiveRroIconShapePackage(context).orEmpty()
+            val liveMask = MotoSystemSettings.getActiveSystemIconMaskPath(context)
+            if (!liveMask.isNullOrBlank()) {
+                return "system:$rroPkg:$liveMask"
+            }
             val resId = ThemeManager.CONFIG_ICON_MASK_RES_ID
             if (resId == 0) {
                 return "system-path"
             }
             return context.getString(resId)
         }
+
+        override fun equals(other: Any?): Boolean {
+            return other is SystemBased && getHashString() == other.getHashString()
+        }
+
+        override fun hashCode(): Int = getHashString().hashCode()
     }
 
     open class PathBased(

@@ -76,6 +76,9 @@ class FontCache @Inject constructor(
                 .toList()
         }
 
+    val systemRegular = SystemFont("sans-serif", Typeface.NORMAL)
+    val systemMedium = SystemFont("sans-serif-medium", Typeface.NORMAL)
+
     val uiRegular = ResourceFont(
         context,
         R.font.googlesansflex_variable,
@@ -133,6 +136,7 @@ class FontCache @Inject constructor(
     )
 
     suspend fun getTypeface(font: Font): Typeface? {
+        if (font is SystemFont) return font.resolveLiveTypeface()
         return loadFontAsync(font).await()?.typeface
     }
 
@@ -143,6 +147,7 @@ class FontCache @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getLoadedFont(font: Font): LoadedFont? {
+        if (font is SystemFont) return LoadedFont(font.resolveLiveTypeface())
         val deferredFont = deferredFonts[font] ?: return null
         if (!deferredFont.isCompleted) return null
         return deferredFont.getCompleted()
@@ -332,7 +337,11 @@ class FontCache @Inject constructor(
         private val hashCode = "SystemFont|$family|$style".hashCode()
 
         override val fullDisplayName = family
-        override val composeFontFamily = FontFamily(typeface!!)
+        override val composeFontFamily get() = FontFamily.Default
+
+        fun resolveLiveTypeface(): Typeface = Typeface.create(family, style)
+
+        override suspend fun load(): Typeface? = resolveLiveTypeface()
 
         override fun saveToJson(obj: JSONObject) {
             super.saveToJson(obj)

@@ -1117,4 +1117,6 @@
     <string name="moto_search_via_handle_description">Circle to Search via long-pressing the navigation handle. Turn off to allow hiding the gesture bar.</string>
     <string name="moto_hide_gesture_pill_label">Hide gesture bar</string>
     <string name="moto_hide_gesture_pill_description">Hides the bottom navigation pill (automatically disables search with gesture bar).</string>
+    <string name="moto_open_in_popout">Open in pop-up</string>
+    <string name="moto_personalize_theme_subtitle">Managed by Personalize</string>
 </resources>

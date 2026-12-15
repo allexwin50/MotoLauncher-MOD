@@ -42,6 +42,7 @@ import com.android.quickstep.TopTaskTracker;
 import com.android.quickstep.util.ContextualSearchHapticManager;
 import com.android.quickstep.util.ContextualSearchInvoker;
 import com.android.quickstep.util.ContextualSearchStateManager;
+import com.android.quickstep.util.NavHandleGlowOverlay;
 
 import javax.inject.Inject;
 
@@ -51,6 +52,7 @@ import javax.inject.Inject;
 public class NavHandleLongPressHandler {
 
     private static final String TAG = "NavHandleLongPressHandler";
+    private final Context mContext;
     protected final VibratorWrapper mVibratorWrapper;
     protected final ContextualSearchHapticManager mContextualSearchHapticManager;
     protected final ContextualSearchInvoker mContextualSearchInvoker;
@@ -67,6 +69,7 @@ public class NavHandleLongPressHandler {
             StatsLogManager.StatsLogManagerFactory logManagerFactory,
             ContextualSearchStateManager contextualSearchStateManager,
             ContextualSearchInvoker contextualSearchInvoker) {
+        mContext = context.getApplicationContext();
         mStatsLogManager = logManagerFactory.create(context);
         mVibratorWrapper = vibratorWrapper;
         mContextualSearchHapticManager = hapticManager;
@@ -122,13 +125,14 @@ public class NavHandleLongPressHandler {
                     LAUNCHER_LATENCY_OMNI_RUNNABLE);
             if (mContextualSearchInvoker.invokeContextualSearchUncheckedWithHaptic(
                     ENTRYPOINT_LONG_PRESS_NAV_HANDLE)) {
+                NavHandleGlowOverlay.triggerBurst(mContext);
                 Log.i(TAG, "Contextual Search invocation successful");
-
                 String runningPackage = mTopTaskTracker.getCachedTopTask(
                         /* filterOnlyVisibleRecents */ true, displayId).getPackageName();
                 mStatsLogManager.logger().withPackageName(runningPackage)
                         .log(LAUNCHER_LAUNCH_ASSISTANT_SUCCESSFUL_NAV_HANDLE);
             } else {
+                NavHandleGlowOverlay.dismiss();
                 mVibratorWrapper.cancelVibrate();
                 if (DeviceConfigWrapper.get().getAnimateLpnh()
                         && !DeviceConfigWrapper.get().getShrinkNavHandleOnPress()) {
@@ -165,6 +169,9 @@ public class NavHandleLongPressHandler {
     final void onTouchFinished(NavHandle navHandle, String reason) {
         Log.i(TAG, "Contextual Search invocation: touch finished with reason: " + reason);
 
+        if (!mPendingInvocation) {
+            NavHandleGlowOverlay.dismiss();
+        }
         if (!DeviceConfigWrapper.get().getShrinkNavHandleOnPress() || !mPendingInvocation) {
             mVibratorWrapper.cancelVibrate();
         }
@@ -183,19 +190,19 @@ public class NavHandleLongPressHandler {
     @VisibleForTesting
     final void startNavBarAnimation(NavHandle navHandle) {
         mContextualSearchHapticManager.vibrateForSearchHint();
-
+        long longPressTimeout;
+        if (mContextualSearchStateManager.getLPNHDurationMillis().isPresent()) {
+            longPressTimeout =
+                    mContextualSearchStateManager.getLPNHDurationMillis().get().intValue();
+        } else {
+            longPressTimeout = ViewConfiguration.getLongPressTimeout();
+        }
+        NavHandleGlowOverlay.showPress(mContext, longPressTimeout);
         if (DeviceConfigWrapper.get().getAnimateLpnh()) {
             if (DeviceConfigWrapper.get().getShrinkNavHandleOnPress()) {
                 navHandle.animateNavBarLongPress(
                         /*isTouchDown*/ true, /*shrink*/true, /*durationMs*/200);
             } else {
-                long longPressTimeout;
-                if (mContextualSearchStateManager.getLPNHDurationMillis().isPresent()) {
-                    longPressTimeout =
-                            mContextualSearchStateManager.getLPNHDurationMillis().get().intValue();
-                } else {
-                    longPressTimeout = ViewConfiguration.getLongPressTimeout();
-                }
                 navHandle.animateNavBarLongPress(
                         /*isTouchDown*/ true, /*shrink*/ false, /*durationMs*/ longPressTimeout);
             }

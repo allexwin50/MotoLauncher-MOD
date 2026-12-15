@@ -867,4 +867,6 @@ Essa nova versão é atualização Major e pode ser menos estável\".</string>
     <string name="moto_search_via_handle_description">Circule para Pesquisar ao segurar a barra de gestos. Desative para poder ocultar a barra de navegação.</string>
     <string name="moto_hide_gesture_pill_label">Ocultar barra de gestos</string>
     <string name="moto_hide_gesture_pill_description">Oculta a barra de navegação inferior (desativa automaticamente a pesquisa pela barra de gestos).</string>
+    <string name="moto_open_in_popout">Abrir em popout</string>
+    <string name="moto_personalize_theme_subtitle">Gerenciado pelo Personalizar</string>
 </resources>

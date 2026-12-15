@@ -47,6 +47,7 @@ import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.PackageManagerHelper
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.OptionsPopupView
+import com.motorola.launcher3.MotoSystemSettings
 
 class LawnchairShortcut {
 
@@ -88,6 +89,19 @@ class LawnchairShortcut {
                 true,
             ) != null
         }
+
+        val OPEN_IN_POPOUT =
+            SystemShortcut.Factory { activity: ActivityContext, itemInfo: ItemInfo, originalView: View ->
+                val ctx = activity.asContext()
+                if (!MotoSystemSettings.isMotoFreeformAvailable(ctx)) {
+                    return@Factory null
+                }
+                if (itemInfo.itemType != ITEM_TYPE_APPLICATION && itemInfo.itemType != ITEM_TYPE_TASK) {
+                    return@Factory null
+                }
+                val cn = itemInfo.targetComponent ?: return@Factory null
+                OpenInPopout(activity, itemInfo, originalView, cn)
+            }
 
         val CUSTOMIZE =
             SystemShortcut.Factory { activity: LawnchairLauncher, itemInfo, originalView ->
@@ -325,6 +339,28 @@ class LawnchairShortcut {
                 return
             }
             AbstractFloatingView.closeAllOpenViews(target)
+        }
+    }
+
+    class OpenInPopout(
+        target: ActivityContext,
+        itemInfo: ItemInfo,
+        originalView: View,
+        private val componentName: ComponentName,
+    ) : SystemShortcut<ActivityContext>(
+        R.drawable.ic_moto_freeform,
+        R.string.moto_open_in_popout,
+        target,
+        itemInfo,
+        originalView,
+    ) {
+        override fun onClick(v: View) {
+            AbstractFloatingView.closeAllOpenViews(mTarget)
+            MotoSystemSettings.launchComponentInPopout(
+                mTarget.asContext(),
+                componentName,
+                mItemInfo.user,
+            )
         }
     }
 

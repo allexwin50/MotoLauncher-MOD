@@ -36,11 +36,8 @@ class IconShapeManager @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : SafeCloseable {
 
-    private val systemIconShape = getSystemShape()
-
-    private fun getSystemShape(): IconShape.SystemBased {
+    fun createLiveSystemShape(): IconShape.SystemBased {
         if (!Utilities.ATLEAST_O) throw RuntimeException("not supported on < oreo")
-
         val iconMask = AdaptiveIconDrawable(null, null).iconMask
         return IconShape.SystemBased(iconMask, context)
     }
@@ -50,10 +47,11 @@ class IconShapeManager @Inject constructor(
     }
 
     companion object {
+
         @JvmField
         val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getIconShapeManager)
 
-        fun getSystemIconShape(context: Context) = INSTANCE.get(context).systemIconShape
+        fun getSystemIconShape(context: Context) = INSTANCE.get(context).createLiveSystemShape()
 
         @JvmStatic
         fun getWindowTransitionRadius(context: Context): Float {

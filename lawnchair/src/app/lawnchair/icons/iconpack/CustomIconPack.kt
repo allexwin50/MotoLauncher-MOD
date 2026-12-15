@@ -117,6 +117,18 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
                                         compStartLength,
                                         componentName.length - compEndLength,
                                     )
+                                } else if (componentName.startsWith("PackageInfo{") && componentName.endsWith(compEnd)) {
+                                    val extractedPkg = componentName.substring(
+                                        "PackageInfo{".length,
+                                        componentName.length - compEndLength,
+                                    )
+                                    if (!isCalendar && extractedPkg.isNotBlank()) {
+                                        packageMap.putIfAbsent(
+                                            extractedPkg,
+                                            IconEntry(packPackageName, drawableName, IconType.Normal),
+                                        )
+                                    }
+                                    continue
                                 }
                                 val parsed = ComponentName.unflattenFromString(componentName)
                                 if (parsed != null) {
@@ -219,6 +231,7 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
         val pkg = componentName.packageName
         val cls = componentName.className
         val candidates = listOf(
+            "${pkg}__$cls",
             "${pkg}_$cls",
             pkg,
         ).map { raw ->

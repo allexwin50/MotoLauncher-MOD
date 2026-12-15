@@ -32,6 +32,7 @@
         <permission name="android.permission.VIEW_INSTANT_APPS" />
         <permission name="android.permission.WAKEUP_SURFACE_FLINGER" />
         <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="com.motorola.permission.WRITE_SECURE_SETTINGS" />
         <permission name="com.motorola.launcher3.permission.ACCESS_LAUNCHER_DATA" />
         <permission name="com.motorola.launcher3.permission.DYNAMIC_ICON" />
         <permission name="com.motorola.launcher3.permission.GRID_CONTROL" />

@@ -31,8 +31,6 @@ import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.theme.color.ColorOption
 import app.lawnchair.theme.color.ColorStyle
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
-import app.lawnchair.ui.preferences.LocalPreferenceInteractor
-import app.lawnchair.ui.preferences.components.FontPreference
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.NotificationDotsPreference
 import app.lawnchair.ui.preferences.components.ThemePreference
@@ -48,9 +46,6 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.notificationDotsEnabled
 import app.lawnchair.ui.preferences.components.notificationServiceEnabled
 import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsState
-import app.lawnchair.ui.preferences.navigation.GeneralAdvancedIcons
-import app.lawnchair.ui.preferences.navigation.GeneralIconPack
-import app.lawnchair.ui.preferences.navigation.GeneralIconShape
 import app.lawnchair.ui.preferences.navigation.GeneralThemedIcons
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
@@ -60,23 +55,14 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = preferenceManager()
     val prefs2 = preferenceManager2()
-    val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val themedIconsAdapter = prefs.themedIcons.getAdapter()
     val drawerThemedIconsAdapter = prefs.drawerThemedIcons.getAdapter()
-    val iconShapeAdapter = prefs2.iconShape.getAdapter()
 
-    val currentIconPackName = iconPacks
-        .find { it.packageName == preferenceManager().iconPackPackage.get() }
-        ?.name
     val themedIconsState = ThemedIconsState.getForSettings(
         themedIcons = themedIconsAdapter.state.value,
         drawerThemedIcons = drawerThemedIconsAdapter.state.value,
     )
     val themedIconsSubtitle = stringResource(id = themedIconsState.labelResourceId)
-    val iconShapeSubtitle = iconShapeEntries(context)
-        .firstOrNull { it.value == iconShapeAdapter.state.value }
-        ?.label?.invoke()
-        ?: stringResource(id = R.string.custom)
 
     PreferenceLayout(
         backArrowVisible = !LocalIsExpandedScreen.current,
@@ -90,63 +76,21 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 description = stringResource(id = R.string.home_screen_rotation_description),
             )
         }
-        ExpandAndShrink(visible = prefs2.enableFontSelection.asState().value) {
-            PreferenceGroup(heading = stringResource(id = R.string.font_label)) {
-                FontPreference(
-                    fontPref = prefs.fontWorkspace,
-                    label = stringResource(R.string.fontWorkspace),
-                )
-                FontPreference(
-                    fontPref = prefs.fontHeading,
-                    label = stringResource(R.string.fontHeading),
-                )
-                FontPreference(
-                    fontPref = prefs.fontHeadingMedium,
-                    label = stringResource(R.string.fontHeadingMedium),
-                )
-                FontPreference(
-                    fontPref = prefs.fontBody,
-                    label = stringResource(R.string.fontBody),
-                )
-                FontPreference(
-                    fontPref = prefs.fontBodyMedium,
-                    label = stringResource(R.string.fontBodyMedium),
-                )
-            }
-        }
 
         PreferenceGroup(
             modifier = Modifier,
             heading = stringResource(id = R.string.icons),
         ) {
             NavigationActionPreference(
-                label = stringResource(id = R.string.icon_pack),
-                destination = GeneralIconPack,
-                subtitle = currentIconPackName,
-            )
-            NavigationActionPreference(
                 label = stringResource(id = R.string.themed_icon_title),
                 destination = GeneralThemedIcons,
                 subtitle = themedIconsSubtitle,
-            )
-            NavigationActionPreference(
-                label = stringResource(id = R.string.icon_shape_label),
-                destination = GeneralIconShape(ShapeRoute.APP_SHAPE),
-                subtitle = iconShapeSubtitle,
-                endWidget = {
-                    IconShapePreview(iconShape = iconShapeAdapter.state.value)
-                },
-            )
-            NavigationActionPreference(
-                label = stringResource(id = R.string.advanced_icon_settings_title),
-                destination = GeneralAdvancedIcons,
             )
         }
 
         val accentColorAdapter = prefs2.accentColor.getAdapter()
         val showColorStyle = !(Utilities.ATLEAST_S && accentColorAdapter.state.value == ColorOption.SystemAccent) ||
             !Utilities.ATLEAST_S
-
         PreferenceGroup(heading = stringResource(id = R.string.colors)) {
             ThemePreference()
             ColorPreference(preference = prefs2.accentColor)
@@ -161,7 +105,6 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
         val showNotificationCount = showNotificationCountAdapter.state.value
         val dotColor = prefs2.notificationDotColor.asState().value
         val dotTextColor = prefs2.notificationDotTextColor.asState().value
-
         PreferenceGroup(heading = stringResource(id = R.string.notification_dots)) {
             NotificationDotsPreference(enabled = notificationEnabled, serviceEnabled = serviceEnabled)
             val canDisplayNotificationDot = notificationEnabled && serviceEnabled
@@ -200,7 +143,6 @@ private fun ColorStylePreference(
             )
         }
     }
-
     ListPreference(
         adapter = adapter,
         entries = entries,
@@ -220,10 +162,8 @@ private fun NotificationDotColorContrastWarnings(
         is ColorOption.WallpaperPrimary,
         is ColorOption.Default,
         -> true
-
         else -> false
     }
-
     if (dotColorIsDynamic && dotTextColor !is ColorOption.Default) {
         WarningPreference(
             text = stringResource(id = R.string.notification_dots_color_contrast_warning_sometimes),

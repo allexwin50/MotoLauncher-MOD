@@ -1,4 +1,4 @@
-name: Build Moto Launcher (Android 15-17)
+name: Build Motorola Launcher+ (Android 15-17)
 
 on:
   push:
@@ -45,16 +45,34 @@ jobs:
         with:
           validate-wrappers: false
 
-      - name: Configure release signing (optional secrets)
+      - name: Configure release signing (secrets)
         if: ${{ inputs.build_type != 'debug' }}
+        env:
+          SIGN_KEYSTORE: ${{ secrets.KEYSTORE || secrets.KEYSTORE_BASE64 || secrets.RELEASE_KEYSTORE }}
+          SIGN_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.STORE_PASSWORD || secrets.RELEASE_STORE_PASSWORD }}
+          SIGN_KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.RELEASE_KEY_ALIAS }}
+          SIGN_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.RELEASE_KEY_PASSWORD || secrets.KEYSTORE_PASSWORD || secrets.STORE_PASSWORD || secrets.RELEASE_STORE_PASSWORD }}
         run: |
-          if [ -n "${{ secrets.KEYSTORE }}" ]; then
-            echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > keystore.properties
-            echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> keystore.properties
-            echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> keystore.properties
-            echo "storeFile=${{ github.workspace }}/key.jks" >> keystore.properties
-            echo "${{ secrets.KEYSTORE }}" | base64 --decode > "${{ github.workspace }}/key.jks"
-            echo "Configured custom release keystore."
+          set -euo pipefail
+          if [ -n "${SIGN_KEYSTORE:-}" ]; then
+            if [ -z "${SIGN_STORE_PASSWORD:-}" ] || [ -z "${SIGN_KEY_ALIAS:-}" ] || [ -z "${SIGN_KEY_PASSWORD:-}" ]; then
+              echo "ERROR: KEYSTORE is set, but one or more signing secrets (KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are missing."
+              exit 1
+            fi
+            STORE_PATH="${GITHUB_WORKSPACE}/key.jks"
+            printf '%s' "$SIGN_KEYSTORE" | tr -d '[:space:]' | base64 --decode > "$STORE_PATH"
+            python3 - <<'PY'
+          import os
+          def esc(v: str) -> str:
+              return v.replace("\\", "\\\\").replace("\n", "\\n").replace(":", "\\:").replace("=", "\\=")
+          with open("keystore.properties", "w", encoding="utf-8") as f:
+              f.write(f"storePassword={esc(os.environ['SIGN_STORE_PASSWORD'])}\n")
+              f.write(f"keyAlias={esc(os.environ['SIGN_KEY_ALIAS'])}\n")
+              f.write(f"keyPassword={esc(os.environ['SIGN_KEY_PASSWORD'])}\n")
+              f.write(f"storeFile={esc(os.environ['GITHUB_WORKSPACE'] + '/key.jks')}\n")
+          PY
+            keytool -list -keystore "$STORE_PATH" -storepass "$SIGN_STORE_PASSWORD" -alias "$SIGN_KEY_ALIAS" >/dev/null
+            echo "Configured and validated custom release keystore (alias: $SIGN_KEY_ALIAS)."
           else
             echo "No KEYSTORE secret configured; falling back to debug signing config."
           fi
@@ -62,7 +80,7 @@ jobs:
       - name: Grant execute permission to gradlew
         run: chmod +x gradlew
 
-      - name: Build Moto Launcher APK (com.motorola.launcher3)
+      - name: Build Motorola Launcher+ APK (com.motorola.launcher3)
         run: |
           if [ "${{ inputs.build_type }}" = "debug" ]; then
             ./gradlew assembleLawnWithQuickstepMotoDebug --no-daemon --stacktrace
@@ -70,31 +88,33 @@ jobs:
             ./gradlew assembleLawnWithQuickstepMotoRelease --no-daemon --stacktrace
           fi
 
-      - name: Package Magisk / KernelSU System Module ZIP
+      - name: Verify APK signature & Package Magisk / KernelSU System Module ZIP
         run: |
+          set -euo pipefail
           APK_PATH=$(find build/outputs/apk/lawnWithQuickstepMoto -name "*.apk" | head -n 1)
           if [ -z "$APK_PATH" ]; then
             echo "ERROR: Built APK not found!"
             exit 1
           fi
           echo "Found APK: $APK_PATH"
+          keytool -printcert -jarfile "$APK_PATH" || true
           mkdir -p dist_module
           cp -r moto-system-module/* dist_module/
           mkdir -p dist_module/system/system_ext/priv-app/Launcher3QuickStep
           cp "$APK_PATH" dist_module/system/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk
           mkdir -p build/outputs/magisk
-          (cd dist_module && zip -r9 ../build/outputs/magisk/MotoLauncher-System-Module.zip .)
+          (cd dist_module && zip -r9 ../build/outputs/magisk/Motorola-Launcher-Plus-System-Module.zip .)
 
-      - name: Upload Moto Launcher APK
+      - name: Upload Motorola Launcher+ APK
         uses: actions/upload-artifact@v4
         with:
-          name: MotoLauncher-APK-${{ inputs.build_type || 'release' }}
+          name: Motorola-Launcher-Plus-APK-${{ inputs.build_type || 'release' }}
           path: build/outputs/apk/lawnWithQuickstepMoto/**/*.apk
           retention-days: 30
 
       - name: Upload Magisk / KernelSU System Module
         uses: actions/upload-artifact@v4
         with:
-          name: MotoLauncher-System-Module
-          path: build/outputs/magisk/MotoLauncher-System-Module.zip
+          name: Motorola-Launcher-Plus-System-Module
+          path: build/outputs/magisk/Motorola-Launcher-Plus-System-Module.zip
           retention-days: 30

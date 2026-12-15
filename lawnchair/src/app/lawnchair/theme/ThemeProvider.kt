@@ -4,6 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
+import android.provider.Settings
+import com.motorola.launcher3.MotoSystemSettings
 import android.os.Handler
 import android.os.Looper
 import android.os.PatternMatcher
@@ -55,6 +58,7 @@ class ThemeProvider @Inject constructor(
     private val colorSchemeMap = ConcurrentHashMap<Pair<Int, Style>, ColorScheme>()
     private val listeners = CopyOnWriteArrayList<ColorSchemeChangeListener>()
     private var overlayChangedReceiver: BroadcastReceiver? = null
+    private var themeOverlayObserver: ContentObserver? = null
     private val wallpaperColorsChangedListener =
         object : WallpaperManagerCompat.OnColorsChangedListener {
             override fun onColorsChanged() {
@@ -85,19 +89,40 @@ class ThemeProvider @Inject constructor(
     }
 
     private fun registerOverlayChangedListener() {
+        val mainHandler = Handler(Looper.getMainLooper())
         val packageFilter = IntentFilter("android.intent.action.OVERLAY_CHANGED")
         packageFilter.addDataScheme("package")
-        packageFilter.addDataSchemeSpecificPart("android", PatternMatcher.PATTERN_LITERAL)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                colorSchemeMap[Pair(0, Style.TONAL_SPOT)] = SystemColorScheme(context)
-                if (accentColor is ColorOption.SystemAccent) {
-                    notifyColorSchemeChanged()
-                }
+                refreshSystemColorScheme()
             }
         }
-        context.registerReceiver(receiver, packageFilter, null, Handler(Looper.getMainLooper()))
-        overlayChangedReceiver = receiver
+        try {
+            context.registerReceiver(receiver, packageFilter, null, mainHandler)
+            overlayChangedReceiver = receiver
+        } catch (_: Throwable) {
+        }
+        val observer = object : ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                refreshSystemColorScheme()
+            }
+        }
+        try {
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(MotoSystemSettings.KEY_THEME_OVERLAY_PACKAGES),
+                false,
+                observer,
+            )
+            themeOverlayObserver = observer
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun refreshSystemColorScheme() {
+        colorSchemeMap[Pair(0, Style.TONAL_SPOT)] = SystemColorScheme(context)
+        if (accentColor is ColorOption.SystemAccent) {
+            notifyColorSchemeChanged()
+        }
     }
 
     val colorScheme get() = when (val accentColor = this.accentColor) {
@@ -146,8 +171,18 @@ class ThemeProvider @Inject constructor(
         coroutineScope.cancel()
         wallpaperManager.removeOnChangeListener(wallpaperColorsChangedListener)
         overlayChangedReceiver?.let {
-            context.unregisterReceiver(it)
+            try {
+                context.unregisterReceiver(it)
+            } catch (_: Throwable) {
+            }
             overlayChangedReceiver = null
+        }
+        themeOverlayObserver?.let {
+            try {
+                context.contentResolver.unregisterContentObserver(it)
+            } catch (_: Throwable) {
+            }
+            themeOverlayObserver = null
         }
         listeners.clear()
     }
