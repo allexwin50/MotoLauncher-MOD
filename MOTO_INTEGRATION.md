@@ -1,6 +1,6 @@
 # Moto Launcher (Android 15–17) — Standalone Build
 
-Projeto independente voltado 100% para dispositivos **Motorola** (`com.motorola.launcher3`), sem vínculo com o repositório oficial do Lawnchair (submódulo `platform_frameworks_libs_systemui` já embutido localmente).
+Projeto independente voltado 100% para dispositivos **Motorola** (`com.motorola.launcher3`), baseado no projeto original Lawnchair, no entanto, o sub-módulo e as correções aplicadas não possuem vínculo com o repositório oficial do Lawnchair (submódulo `platform_frameworks_libs_systemui` já embutido localmente).
 
 ## Correções aplicadas (Android 17 Motorola)
 1. **WMShell / `GroupedTaskInfo` + `SplitBoundsFlexible`:**
