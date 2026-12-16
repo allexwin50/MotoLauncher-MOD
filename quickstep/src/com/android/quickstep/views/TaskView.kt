@@ -1771,7 +1771,13 @@ constructor(
                 false
             }
         if (!isLocked) {
-            lockIndicator.visibility = View.GONE
+            if (lockIndicator.visibility != View.GONE) {
+                if (isInLayout || lockIndicator.isInLayout) {
+                    lockIndicator.post { updateLockIndicator() }
+                } else {
+                    lockIndicator.visibility = View.GONE
+                }
+            }
             return
         }
         val density = resources.displayMetrics.density
@@ -1786,12 +1792,29 @@ constructor(
             } else {
                 0
             }
-        lockIndicator.updateLayoutParams<LayoutParams> {
-            topMargin =
-                container.deviceProfile.overviewProfile.taskThumbnailTopMarginPx + baseMarginPx
-            setMarginEnd(baseMarginPx + extraEndPx)
+        val targetTopMargin =
+            container.deviceProfile.overviewProfile.taskThumbnailTopMarginPx + baseMarginPx
+        val targetEndMargin = baseMarginPx + extraEndPx
+        val lp = lockIndicator.layoutParams as? LayoutParams
+        val marginsDiffer =
+            lp != null && (lp.topMargin != targetTopMargin || lp.marginEnd != targetEndMargin)
+        val visibilityDiffers = lockIndicator.visibility != View.VISIBLE
+        if (!marginsDiffer && !visibilityDiffers) {
+            return
         }
-        lockIndicator.visibility = View.VISIBLE
+        if (isInLayout || lockIndicator.isInLayout) {
+            lockIndicator.post { updateLockIndicator() }
+            return
+        }
+        if (marginsDiffer) {
+            lockIndicator.updateLayoutParams<LayoutParams> {
+                topMargin = targetTopMargin
+                setMarginEnd(targetEndMargin)
+            }
+        }
+        if (visibilityDiffers) {
+            lockIndicator.visibility = View.VISIBLE
+        }
     }
 
     /**

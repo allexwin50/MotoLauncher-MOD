@@ -93,7 +93,26 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
         }
     }
 
+    private var currentLockedState: Boolean? = null
+    private var pendingLockUpdatePosted = false
+
     fun updateLockAction(isLocked: Boolean) {
+        if (currentLockedState == isLocked) return
+        currentLockedState = isLocked
+        if (isInLayout || lockedAction.isInLayout) {
+            if (!pendingLockUpdatePosted) {
+                pendingLockUpdatePosted = true
+                lockedAction.post {
+                    pendingLockUpdatePosted = false
+                    currentLockedState?.let { applyLockActionUi(it) }
+                }
+            }
+        } else {
+            applyLockActionUi(isLocked)
+        }
+    }
+
+    private fun applyLockActionUi(isLocked: Boolean) {
         lockedAction.setText(if (isLocked) R.string.action_unlock else R.string.action_lock)
         val iconRes = if (isLocked) R.drawable.ic_unlocked_recents else R.drawable.ic_locked_recents
         lockedAction.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)

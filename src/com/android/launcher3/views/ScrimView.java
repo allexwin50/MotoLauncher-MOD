@@ -24,6 +24,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -53,6 +54,9 @@ public class ScrimView extends View implements Insettable {
     public ScrimView(Context context, AttributeSet attrs) {
         super(context, attrs);
         setFocusable(false);
+        if (getForeground() == null) {
+            setForeground(new ColorDrawable(Color.TRANSPARENT));
+        }
     }
 
     @Override
@@ -72,6 +76,17 @@ public class ScrimView extends View implements Insettable {
 
     @Override
     public void setBackgroundColor(int color) {
+        Drawable background = getBackground();
+        if (background instanceof ColorDrawable colorDrawable) {
+            if (colorDrawable.getColor() == color && mBackgroundColor == color) {
+                return;
+            }
+            colorDrawable.setColor(color);
+            mBackgroundColor = color;
+            updateSysUiColors();
+            dispatchVisibilityListenersIfNeeded();
+            return;
+        }
         mBackgroundColor = color;
         updateSysUiColors();
         dispatchVisibilityListenersIfNeeded();
@@ -190,7 +205,19 @@ public class ScrimView extends View implements Insettable {
      */
     public void setScrimColors(ScrimColors scrimColors) {
         this.setBackgroundColor(scrimColors.getBackgroundColor());
-        setForeground(new ColorDrawable(scrimColors.getForegroundColor()));
+        int fgColor = scrimColors.getForegroundColor();
+        Drawable fg = getForeground();
+        if (fg instanceof ColorDrawable fgDrawable) {
+            if (fgDrawable.getColor() != fgColor) {
+                fgDrawable.setColor(fgColor);
+            }
+        } else if (fgColor != Color.TRANSPARENT) {
+            if (isInLayout()) {
+                post(() -> setForeground(new ColorDrawable(fgColor)));
+            } else {
+                setForeground(new ColorDrawable(fgColor));
+            }
+        }
     }
 
     /**

@@ -111,6 +111,7 @@ class ScalingWorkspaceRevealAnim(
     private val animation = PendingAnimation(SCALE_DURATION_MS)
     private val depthController = launcher.depthController
     private var blurLayer: SurfaceControl? = null
+    private var animationEnded = false
     private var surfaceTransactionApplier: SurfaceTransactionApplier =
         SurfaceTransactionApplier(launcher.dragLayer)
 
@@ -191,7 +192,9 @@ class ScalingWorkspaceRevealAnim(
 
         // Match the Wallpaper depth to the rest of the content.
         transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, SCALE_INTERPOLATOR)
-        depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
+        if (blurLayer != null) {
+            depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
+        }
         depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
         depthController?.setStateWithAnimation(LauncherState.NORMAL, transitionConfig, animation)
 
@@ -264,6 +267,7 @@ class ScalingWorkspaceRevealAnim(
     }
 
     private fun restoreWorkspaceVisibility() {
+        animationEnded = true
         val workspace = launcher.workspace
         val hotseat = launcher.hotseat
         Log.d(TAG, "restoreWorkspaceVisibility")
@@ -308,11 +312,10 @@ class ScalingWorkspaceRevealAnim(
         animators.start()
     }
 
-    private fun addBlurLayer() {
-        val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
+    private fun addBlurLayer(): Boolean {
+        val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return false
         if (!parent.isValid) {
-            Log.e(TAG, "Parent surface is not ready at the moment. Can't apply blur.")
-            return
+            return false
         }
         val blurLayer =
             SurfaceControl.Builder()
@@ -330,6 +333,7 @@ class ScalingWorkspaceRevealAnim(
 
         this.blurLayer?.let { removeBlurLayer() }
         this.blurLayer = blurLayer
+        return true
     }
 
     private fun removeBlurLayer() {
@@ -346,6 +350,9 @@ class ScalingWorkspaceRevealAnim(
     }
 
     private fun applyBlur(blurRadius: Float) {
+        if (blurLayer == null && !animationEnded && addBlurLayer()) {
+            depthController?.pauseBlursOnWindows(true)
+        }
         blurLayer?.let {
             if (it.isValid) {
                 // Schedule the blur update.
