@@ -6082,6 +6082,12 @@ public abstract class RecentsView<
                             .build();
             tx.setShouldDisableCanAffectSystemUiFlags(false);
             int[] taskIds = TopTaskTracker.INSTANCE.get(getContext()).getRunningSplitTaskIds();
+            if (taskIds.length == 0 && mSplitBoundsConfig != null) {
+                taskIds = new int[]{
+                        mSplitBoundsConfig.leftTopTaskId,
+                        mSplitBoundsConfig.rightBottomTaskId
+                };
+            }
             for (int taskId : taskIds) {
                 mRecentsAnimationController.setFinishTaskTransaction(taskId,
                         tx, null /* overlay */);

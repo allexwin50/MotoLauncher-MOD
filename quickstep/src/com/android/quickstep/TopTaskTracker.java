@@ -26,10 +26,14 @@ import static android.view.Display.INVALID_DISPLAY;
 
 import static com.android.launcher3.BuildConfig.DEBUG;
 import static com.android.quickstep.fallback.window.RecentsWindowFlags.enableOverviewOnConnectedDisplays;
+import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_POSITION_BOTTOM_OR_RIGHT;
 import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_POSITION_TOP_OR_LEFT;
+import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_POSITION_UNDEFINED;
 import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_TYPE_A;
+import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_TYPE_B;
+import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_TYPE_MAIN;
+import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_TYPE_SIDE;
 import static com.android.wm.shell.Flags.enableShellTopTaskTracking;
-import static com.android.wm.shell.Flags.enableFlexibleSplit;
 import static com.android.wm.shell.shared.GroupedTaskInfo.TYPE_DESK;
 import static com.android.wm.shell.shared.GroupedTaskInfo.TYPE_SPLIT;
 import static com.android.launcher3.statehandlers.DesktopVisibilityController.INACTIVE_DESK_ID;
@@ -235,9 +239,9 @@ public class TopTaskTracker extends ISplitScreenListener.Stub implements TaskSta
             return;
         }
 
-        if (stage == SplitConfigurationOptions.STAGE_TYPE_MAIN) {
+        if (stage == STAGE_TYPE_MAIN || stage == STAGE_TYPE_A) {
             mMainStagePosition.stagePosition = position;
-        } else {
+        } else if (stage == STAGE_TYPE_SIDE || stage == STAGE_TYPE_B) {
             mSideStagePosition.stagePosition = position;
         }
     }
@@ -271,11 +275,16 @@ public class TopTaskTracker extends ISplitScreenListener.Stub implements TaskSta
             return;
         }
 
-        if (stage == SplitConfigurationOptions.STAGE_TYPE_MAIN
-                || (enableFlexibleSplit() && stage == STAGE_TYPE_A)) {
+        if (stage == STAGE_TYPE_MAIN || stage == STAGE_TYPE_A) {
             mMainStagePosition.taskId = taskId;
-        } else {
+            if (mSideStagePosition.taskId == taskId) {
+                mSideStagePosition.taskId = INVALID_TASK_ID;
+            }
+        } else if (stage == STAGE_TYPE_SIDE || stage == STAGE_TYPE_B) {
             mSideStagePosition.taskId = taskId;
+            if (mMainStagePosition.taskId == taskId) {
+                mMainStagePosition.taskId = INVALID_TASK_ID;
+            }
         }
     }
 
@@ -318,11 +327,17 @@ public class TopTaskTracker extends ISplitScreenListener.Stub implements TaskSta
             return new int[0];
         } else {
             if (mMainStagePosition.taskId == INVALID_TASK_ID
-                    || mSideStagePosition.taskId == INVALID_TASK_ID) {
+                    || mSideStagePosition.taskId == INVALID_TASK_ID
+                    || mMainStagePosition.taskId == mSideStagePosition.taskId) {
                 return new int[]{};
             }
             int[] out = new int[2];
-            if (mMainStagePosition.stagePosition == STAGE_POSITION_TOP_OR_LEFT) {
+            boolean mainIsTopOrLeft =
+                    mMainStagePosition.stagePosition == STAGE_POSITION_TOP_OR_LEFT
+                            || (mMainStagePosition.stagePosition == STAGE_POSITION_UNDEFINED
+                                    && mSideStagePosition.stagePosition
+                                            == STAGE_POSITION_BOTTOM_OR_RIGHT);
+            if (mainIsTopOrLeft) {
                 out[0] = mMainStagePosition.taskId;
                 out[1] = mSideStagePosition.taskId;
             } else {
@@ -571,6 +586,7 @@ public class TopTaskTracker extends ISplitScreenListener.Stub implements TaskSta
                 return new TaskInfo[0];
             }
             TaskInfo[] result = new TaskInfo[splitTaskIds.length];
+            boolean hasMissing = false;
             for (int i = 0; i < splitTaskIds.length; i++) {
                 final int index = i;
                 int taskId = splitTaskIds[i];
@@ -579,6 +595,28 @@ public class TopTaskTracker extends ISplitScreenListener.Stub implements TaskSta
                         result[index] = rti;
                     }
                 });
+                if (result[index] == null) {
+                    hasMissing = true;
+                }
+            }
+            if (hasMissing) {
+                RunningTaskInfo[] runningTasks = TraceHelper.allowIpcs(
+                        "getSplitPlaceholderTasksInfo",
+                        () -> ActivityManagerWrapper.getInstance().getRunningTasks(false));
+                if (runningTasks != null) {
+                    for (int i = 0; i < splitTaskIds.length; i++) {
+                        if (result[i] != null) {
+                            continue;
+                        }
+                        int taskId = splitTaskIds[i];
+                        for (RunningTaskInfo rti : runningTasks) {
+                            if (rti.taskId == taskId) {
+                                result[i] = rti;
+                                break;
+                            }
+                        }
+                    }
+                }
             }
             return result;
         }

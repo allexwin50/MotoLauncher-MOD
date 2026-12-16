@@ -544,7 +544,13 @@ public final class TaskViewUtils {
             if (mode == MODE_OPENING) {
                 openingTargets.add(leash);
             } else if (taskId == initialTaskId || taskId == secondTaskId) {
-                throw new IllegalStateException("Expected task to be opening, but it is " + mode);
+                if (mode == RemoteAnimationTarget.MODE_CHANGING) {
+                    openingTargets.add(leash);
+                } else {
+                    android.util.Log.w("TaskViewUtils",
+                            "Expected task to be opening, but it is " + mode
+                                    + " (taskId=" + taskId + ")");
+                }
             } else if (mode == MODE_CLOSING) {
                 closingTargets.add(leash);
             }

@@ -13,6 +13,7 @@
 -keep class android.window.** { *; }
 -keep class android.view.** { *; }
 -keep class com.android.wm.shell.shared.split.** { *; }
+-keep class com.motorola.wm.shell.shared.split.** { *; }
 -keepclassmembers class * implements android.os.Parcelable {
   public static final ** CREATOR;
 }

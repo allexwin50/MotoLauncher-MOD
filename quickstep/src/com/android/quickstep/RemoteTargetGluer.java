@@ -167,6 +167,9 @@ public class RemoteTargetGluer {
                 mSplitBounds = null;
             }
         }
+        if (mSplitBounds == null) {
+            mSplitBounds = createFallbackSplitBounds(targets);
+        }
 
         boolean containsSplitTargets = mSplitBounds != null;
         Log.d(TAG, "containsSplitTargets? " + containsSplitTargets + " handleLength: " +
@@ -208,6 +211,16 @@ public class RemoteTargetGluer {
         final List<RemoteAnimationTarget> rightBottomTargets =
                 CollectionsKt.mapNotNull(rightBottomTargetIds, targets::findTask);
 
+        if (leftTopTargets.isEmpty() || rightBottomTargets.isEmpty()) {
+            Log.w(TAG, "Split targets missing from animation targets; falling back to unsplit handles");
+            mSplitBounds = null;
+            resizeRemoteTargetHandles(targets);
+            for (int i = 0; i < mRemoteTargetHandles.length && i < targets.apps.length; i++) {
+                setRemoteTargetHandle(targets, targets.apps[i], /* targetsToExclude = */ null,
+                        /* transitionInfo = */ null, /* splitBounds = */ null, /* taskIndex = */ i);
+            }
+            return;
+        }
         final List<RemoteAnimationTarget> overlayTargets = Arrays.stream(targets.apps).filter(
                 target -> isOverlayTarget(target, leftTopTargets,
                         rightBottomTargets)).toList();
@@ -319,6 +332,60 @@ public class RemoteTargetGluer {
         if (target != null) {
             mRemoteTargetHandles[taskIndex].mTaskViewSimulator.setPreview(target, splitBounds);
         }
+    }
+
+    @Nullable
+    private SplitBounds createFallbackSplitBounds(@NonNull RemoteAnimationTargets targets) {
+        if (targets.apps == null || targets.apps.length < 2) {
+            return null;
+        }
+        List<RemoteAnimationTarget> splitTargets = new ArrayList<>(2);
+        for (RemoteAnimationTarget target : targets.apps) {
+            if (target != null
+                    && target.mode == targets.targetMode
+                    && target.taskId != android.app.ActivityTaskManager.INVALID_TASK_ID
+                    && target.windowConfiguration.getWindowingMode()
+                            == WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW) {
+                splitTargets.add(target);
+            }
+        }
+        if (splitTargets.size() != 2) {
+            return null;
+        }
+        RemoteAnimationTarget first = splitTargets.get(0);
+        RemoteAnimationTarget second = splitTargets.get(1);
+        if (first.taskId == second.taskId) {
+            return null;
+        }
+        Rect firstBounds = new Rect(getStartBounds(first));
+        Rect secondBounds = new Rect(getStartBounds(second));
+        if (firstBounds.isEmpty() || secondBounds.isEmpty() || firstBounds.equals(secondBounds)) {
+            return null;
+        }
+        boolean firstIsLeftTop;
+        if (firstBounds.bottom <= secondBounds.top || secondBounds.bottom <= firstBounds.top) {
+            firstIsLeftTop = firstBounds.top <= secondBounds.top;
+        } else if (firstBounds.right <= secondBounds.left || secondBounds.right <= firstBounds.left) {
+            firstIsLeftTop = firstBounds.left <= secondBounds.left;
+        } else {
+            firstIsLeftTop = firstBounds.top != secondBounds.top
+                    ? firstBounds.top < secondBounds.top
+                    : firstBounds.left <= secondBounds.left;
+        }
+        RemoteAnimationTarget leftTop = firstIsLeftTop ? first : second;
+        RemoteAnimationTarget rightBottom = firstIsLeftTop ? second : first;
+        Rect leftTopBounds = firstIsLeftTop ? firstBounds : secondBounds;
+        Rect rightBottomBounds = firstIsLeftTop ? secondBounds : firstBounds;
+        if (rightBottomBounds.right <= leftTopBounds.left
+                || rightBottomBounds.bottom <= leftTopBounds.top) {
+            return null;
+        }
+        return new SplitBounds(
+                leftTopBounds,
+                rightBottomBounds,
+                leftTop.taskId,
+                rightBottom.taskId,
+                com.android.wm.shell.shared.split.SplitScreenConstants.SNAP_TO_2_50_50);
     }
 
     private Rect getStartBounds(RemoteAnimationTarget target) {

@@ -707,8 +707,17 @@ public abstract class AbsSwipeUpHandler<
         int[] splitTaskIds = mIsSwipeForSplit
                 ? TopTaskTracker.INSTANCE.get(mContext).getRunningSplitTaskIds()
                 : null;
+        if (mIsSwipeForSplit && (splitTaskIds == null || splitTaskIds.length < 2)
+                && mTargetGluer.getSplitBounds() != null) {
+            com.android.wm.shell.shared.split.SplitBounds sb = mTargetGluer.getSplitBounds();
+            splitTaskIds = new int[]{sb.leftTopTaskId, sb.rightBottomTaskId};
+        }
+        TopTaskTracker.CachedTaskInfo runningTask = mGestureState.getRunningTask();
+        if (runningTask == null) {
+            return;
+        }
         GroupedTaskInfo groupedTaskInfo =
-                mGestureState.getRunningTask().getPlaceholderGroupedTaskInfo(splitTaskIds);
+                runningTask.getPlaceholderGroupedTaskInfo(splitTaskIds);
 
         // Safeguard against any null tasks being sent to recents view, happens when quickswitching
         // very quickly w/ split tasks because TopTaskTracker provides stale information compared to
@@ -993,7 +1002,9 @@ public abstract class AbsSwipeUpHandler<
         } else {
             int untrimmedAppCount = mRemoteTargetHandles.length;
             mRemoteTargetHandles = mTargetGluer.assignTargetsForSplitScreen(targets);
-            if (mRemoteTargetHandles.length < untrimmedAppCount && mIsSwipeForSplit) {
+            if ((mRemoteTargetHandles.length < untrimmedAppCount && mIsSwipeForSplit)
+                    || (!mIsSwipeForSplit && mTargetGluer.getSplitBounds() != null
+                            && mRemoteTargetHandles.length >= 2)) {
                 updateIsGestureForSplit(mRemoteTargetHandles.length);
                 setupRecentsViewUi();
             }
@@ -2364,6 +2375,10 @@ public abstract class AbsSwipeUpHandler<
                             .build();
             tx.setShouldDisableCanAffectSystemUiFlags(false);
             int[] taskIds = TopTaskTracker.INSTANCE.get(mContext).getRunningSplitTaskIds();
+            if (taskIds.length == 0 && mTargetGluer.getSplitBounds() != null) {
+                com.android.wm.shell.shared.split.SplitBounds sb = mTargetGluer.getSplitBounds();
+                taskIds = new int[]{sb.leftTopTaskId, sb.rightBottomTaskId};
+            }
             for (int taskId : taskIds) {
                 mRecentsAnimationController.setFinishTaskTransaction(taskId,
                         tx, null /* overlay */);
