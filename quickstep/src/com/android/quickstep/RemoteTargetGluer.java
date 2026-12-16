@@ -21,6 +21,7 @@ import static com.android.wm.shell.shared.split.SplitBounds.KEY_EXTRA_SPLIT_BOUN
 
 import static java.util.stream.Collectors.toList;
 
+import android.app.ActivityTaskManager;
 import android.app.WindowConfiguration;
 import android.content.Context;
 import android.graphics.Rect;
@@ -43,7 +44,9 @@ import kotlin.collections.CollectionsKt;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Glues together the necessary components to animate a remote target using a
@@ -142,6 +145,30 @@ public class RemoteTargetGluer {
     public RemoteTargetHandle[] assignTargetsForSplitScreen(RemoteAnimationTargets targets,
             SplitBounds splitBounds) {
         mSplitBounds = splitBounds;
+        return assignTargetsForSplitScreen(targets);
+    }
+
+    /**
+     * Calls {@link #assignTargetsForSplitScreen(RemoteAnimationTargets)} using {@code splitTaskIds}
+     * as an additional hint for building fallback {@link SplitBounds} when Shell extras omit it.
+     */
+    public RemoteTargetHandle[] assignTargetsForSplitScreen(RemoteAnimationTargets targets,
+            @Nullable int[] splitTaskIds) {
+        if (mSplitBounds == null && targets.extras != null) {
+            targets.extras.setClassLoader(SplitBounds.class.getClassLoader());
+            try {
+                if (targets.extras.containsKey(KEY_EXTRA_SPLIT_BOUNDS)) {
+                    mSplitBounds = targets.extras.getParcelable(
+                            KEY_EXTRA_SPLIT_BOUNDS, SplitBounds.class);
+                }
+            } catch (android.os.BadParcelableException e) {
+                Log.w(TAG, "Failed to unparcel SplitBounds from targets extras", e);
+                mSplitBounds = null;
+            }
+        }
+        if (mSplitBounds == null) {
+            mSplitBounds = createFallbackSplitBounds(targets, splitTaskIds);
+        }
         return assignTargetsForSplitScreen(targets);
     }
 
@@ -336,26 +363,64 @@ public class RemoteTargetGluer {
 
     @Nullable
     private SplitBounds createFallbackSplitBounds(@NonNull RemoteAnimationTargets targets) {
+        return createFallbackSplitBounds(targets, /* preferredSplitTaskIds = */ null);
+    }
+
+    @Nullable
+    private SplitBounds createFallbackSplitBounds(@NonNull RemoteAnimationTargets targets,
+            @Nullable int[] preferredSplitTaskIds) {
         if (targets.apps == null || targets.apps.length < 2) {
             return null;
         }
-        List<RemoteAnimationTarget> splitTargets = new ArrayList<>(2);
-        for (RemoteAnimationTarget target : targets.apps) {
-            if (target != null
-                    && target.mode == targets.targetMode
-                    && target.taskId != android.app.ActivityTaskManager.INVALID_TASK_ID
-                    && target.windowConfiguration.getWindowingMode()
-                            == WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW) {
-                splitTargets.add(target);
+        RemoteAnimationTarget first = null;
+        RemoteAnimationTarget second = null;
+        if (preferredSplitTaskIds != null && preferredSplitTaskIds.length >= 2) {
+            int id0 = preferredSplitTaskIds[0];
+            int id1 = preferredSplitTaskIds[1];
+            if (id0 != ActivityTaskManager.INVALID_TASK_ID
+                    && id1 != ActivityTaskManager.INVALID_TASK_ID
+                    && id0 != id1) {
+                RemoteAnimationTarget t0 = targets.findTask(id0);
+                RemoteAnimationTarget t1 = targets.findTask(id1);
+                if (t0 != null && t1 != null) {
+                    first = t0;
+                    second = t1;
+                }
             }
         }
-        if (splitTargets.size() != 2) {
-            return null;
-        }
-        RemoteAnimationTarget first = splitTargets.get(0);
-        RemoteAnimationTarget second = splitTargets.get(1);
-        if (first.taskId == second.taskId) {
-            return null;
+        if (first == null || second == null) {
+            Set<Integer> parentTaskIds = new HashSet<>();
+            for (RemoteAnimationTarget target : targets.apps) {
+                if (target != null && target.taskInfo != null
+                        && target.taskInfo.parentTaskId != ActivityTaskManager.INVALID_TASK_ID) {
+                    parentTaskIds.add(target.taskInfo.parentTaskId);
+                }
+            }
+            List<RemoteAnimationTarget> splitTargets = new ArrayList<>(2);
+            Set<Integer> seenTaskIds = new HashSet<>(2);
+            for (RemoteAnimationTarget target : targets.apps) {
+                if (target != null
+                        && target.mode == targets.targetMode
+                        && target.taskId != ActivityTaskManager.INVALID_TASK_ID
+                        && !parentTaskIds.contains(target.taskId)
+                        && target.windowConfiguration.getWindowingMode()
+                                == WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW
+                        && target.windowConfiguration.getActivityType()
+                                != WindowConfiguration.ACTIVITY_TYPE_HOME
+                        && target.windowConfiguration.getActivityType()
+                                != WindowConfiguration.ACTIVITY_TYPE_RECENTS
+                        && seenTaskIds.add(target.taskId)) {
+                    splitTargets.add(target);
+                }
+            }
+            if (splitTargets.size() != 2) {
+                return null;
+            }
+            first = splitTargets.get(0);
+            second = splitTargets.get(1);
+            if (first.taskId == second.taskId) {
+                return null;
+            }
         }
         Rect firstBounds = new Rect(getStartBounds(first));
         Rect secondBounds = new Rect(getStartBounds(second));

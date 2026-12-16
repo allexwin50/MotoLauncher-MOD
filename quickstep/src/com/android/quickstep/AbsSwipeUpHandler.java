@@ -1001,7 +1001,13 @@ public abstract class AbsSwipeUpHandler<
             mRemoteTargetHandles = mTargetGluer.assignTargetsForDesktop(targets, transitionInfo);
         } else {
             int untrimmedAppCount = mRemoteTargetHandles.length;
-            mRemoteTargetHandles = mTargetGluer.assignTargetsForSplitScreen(targets);
+            int[] splitTaskIds = TopTaskTracker.INSTANCE.get(mContext).getRunningSplitTaskIds();
+            if (mTargetGluer.getSplitBounds() == null && splitTaskIds.length >= 2) {
+                mRemoteTargetHandles = mTargetGluer.assignTargetsForSplitScreen(
+                        targets, splitTaskIds);
+            } else {
+                mRemoteTargetHandles = mTargetGluer.assignTargetsForSplitScreen(targets);
+            }
             if ((mRemoteTargetHandles.length < untrimmedAppCount && mIsSwipeForSplit)
                     || (!mIsSwipeForSplit && mTargetGluer.getSplitBounds() != null
                             && mRemoteTargetHandles.length >= 2)) {
@@ -1253,7 +1259,9 @@ public abstract class AbsSwipeUpHandler<
             case HOME:
                 mStateCallback.setState(STATE_SCALED_CONTROLLER_HOME | STATE_CAPTURE_SCREENSHOT);
                 // Notify the SysUI to use fade-in animation when entering PiP
-                SystemUiProxy.INSTANCE.get(mContext).setPipAnimationTypeToAlpha();
+                if (!mIsSwipeForSplit) {
+                    SystemUiProxy.INSTANCE.get(mContext).setPipAnimationTypeToAlpha();
+                }
                 break;
             case RECENTS:
                 mStateCallback.setState(STATE_SCALED_CONTROLLER_RECENTS | STATE_CAPTURE_SCREENSHOT
@@ -1382,6 +1390,14 @@ public abstract class AbsSwipeUpHandler<
         } else if (mIsMotionPaused) {
             return RECENTS;
         } else if (isScrollingToNewTask) {
+            if (!horizontalTouchSlopPassed
+                    && !mContinuingLastGesture
+                    && !mIsLikelyToStartNewTask
+                    && (mRecentsView == null || !mRecentsView.isPageInTransition())
+                    && velocity.y < 0
+                    && mCanSlowSwipeGoHome) {
+                return HOME;
+            }
             return NEW_TASK;
         }
         return velocity.y < 0 && mCanSlowSwipeGoHome ? HOME : LAST_TASK;
@@ -1830,7 +1846,10 @@ public abstract class AbsSwipeUpHandler<
                         int taskToLaunch = mRecentsView.getNextPage();
                         int runningTask = getLastAppearedTaskIndex();
                         boolean hasStartedNewTask = hasStartedNewTask();
-                        if (target == NEW_TASK && taskToLaunch == runningTask
+                        TaskView nextTaskView = mRecentsView.getNextPageTaskView();
+                        if (target == NEW_TASK
+                                && (taskToLaunch == runningTask
+                                        || isTaskViewMatchingRunningTasks(nextTaskView))
                                 && !hasStartedNewTask) {
                             // We are about to launch the current running task, so use LAST_TASK
                             // state instead of NEW_TASK. This could happen, for example, if our
@@ -2366,7 +2385,9 @@ public abstract class AbsSwipeUpHandler<
                     mSwipePipToHomeAnimator.getFinishTransaction(),
                     mSwipePipToHomeAnimator.getContentOverlay());
             mIsSwipingPipToHome = false;
-        } else if (mIsSwipeForSplit && !PipFlags.isPip2ExperimentEnabled()) {
+        } else if (mIsSwipeForSplit
+                && !PipFlags.isPip2ExperimentEnabled()
+                && !Utilities.ATLEAST_CINNAMON_BUN) {
             // Transaction to hide the task to avoid flicker for entering PiP from split-screen.
             // Note: PiP2 handles entering differently, so skip if enable_pip2=true
             PictureInPictureSurfaceTransaction tx =
@@ -2489,6 +2510,13 @@ public abstract class AbsSwipeUpHandler<
         if (!mCanceled) {
             TaskView nextTask = mRecentsView == null ? null : mRecentsView.getNextPageTaskView();
             if (nextTask != null) {
+                if (!hasStartedNewTask() && isTaskViewMatchingRunningTasks(nextTask)) {
+                    Log.w(TAG, "Skipping startNewTask for already-running task(s); resuming cleanly");
+                    resultCallback.accept(true);
+                    onRestartPreviouslyAppearedTask();
+                    mCanceled = false;
+                    return;
+                }
                 int[] taskIds = nextTask.getTaskIds();
                 ActiveGestureLog.CompoundString nextTaskLog =
                         ActiveGestureLog.CompoundString.newEmptyString();
@@ -2709,6 +2737,66 @@ public abstract class AbsSwipeUpHandler<
      * @return Whether we are continuing a gesture that already landed on a new task,
      * but before that task appeared.
      */
+    private boolean isTaskViewMatchingRunningTasks(@Nullable TaskView taskView) {
+        if (taskView == null) {
+            return false;
+        }
+        int[] viewIds = taskView.getTaskIds();
+        int validViewCount = 0;
+        for (int id : viewIds) {
+            if (id != -1) {
+                validViewCount++;
+            }
+        }
+        if (validViewCount == 0) {
+            return false;
+        }
+        int[] runningIds = mGestureState.getRunningTaskIds(mIsSwipeForSplit);
+        if (mIsSwipeForSplit) {
+            int validRunning = 0;
+            for (int id : runningIds) {
+                if (id != -1) {
+                    validRunning++;
+                }
+            }
+            if (validRunning < 2) {
+                int[] splitIds = TopTaskTracker.INSTANCE.get(mContext).getRunningSplitTaskIds();
+                if (splitIds.length >= 2) {
+                    runningIds = splitIds;
+                } else if (mTargetGluer.getSplitBounds() != null) {
+                    com.android.wm.shell.shared.split.SplitBounds sb =
+                            mTargetGluer.getSplitBounds();
+                    runningIds = new int[]{sb.leftTopTaskId, sb.rightBottomTaskId};
+                }
+            }
+        }
+        int validRunningCount = 0;
+        for (int id : runningIds) {
+            if (id != -1) {
+                validRunningCount++;
+            }
+        }
+        if (validViewCount != validRunningCount) {
+            return false;
+        }
+        for (int viewId : viewIds) {
+            if (viewId == -1) {
+                continue;
+            }
+            boolean found = false;
+            for (int runningId : runningIds) {
+                if (viewId == runningId) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     protected boolean hasStartedNewTask() {
         return mGestureState.getLastStartedTaskIds()[0] != -1;
     }

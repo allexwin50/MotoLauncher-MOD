@@ -2170,6 +2170,15 @@ public abstract class RecentsView<
             if (currentTaskView == null) {
                 currentTaskView = getTaskViewByTaskIds(currentTaskIds);
             }
+            if (currentTaskView == null && isGestureActive() && newRunningTaskView != null
+                    && currentTaskIds != null) {
+                for (int id : currentTaskIds) {
+                    if (id != INVALID_TASK_ID && newRunningTaskView.containsTaskId(id)) {
+                        currentTaskView = newRunningTaskView;
+                        break;
+                    }
+                }
+            }
             if (currentTaskView != null) {
                 targetPage = indexOfChild(currentTaskView);
             }
@@ -3087,6 +3096,27 @@ public abstract class RecentsView<
 
         final int runningTaskViewId;
         TaskView runningTaskView = mUtils.getRunningTaskViewFromGroupTaskInfo(groupedTaskInfo);
+        if (groupedTaskInfo.isBaseType(GroupedTaskInfo.TYPE_SPLIT)) {
+            TaskView prevRunningTaskView = getRunningTaskView();
+            if (prevRunningTaskView != null
+                    && prevRunningTaskView != runningTaskView
+                    && prevRunningTaskView.getType() == TaskViewType.SINGLE) {
+                boolean supersedesSingleStub = false;
+                for (int prevId : prevRunningTaskView.getTaskIds()) {
+                    if (prevId != INVALID_TASK_ID && groupedTaskInfo.containsTask(prevId)) {
+                        supersedesSingleStub = true;
+                        break;
+                    }
+                }
+                if (supersedesSingleStub) {
+                    setTaskIconVisible(true);
+                    setRunningTaskViewShowScreenshot(true);
+                    setRunningTaskHidden(false);
+                    setRunningTaskViewId(INVALID_TASK_ID);
+                    removeView(prevRunningTaskView);
+                }
+            }
+        }
         if (runningTaskView != null) {
             runningTaskViewId = runningTaskView.getTaskViewId();
         } else if (!shouldAvoidAddingStubTaskView(groupedTaskInfo)) {
@@ -6068,7 +6098,9 @@ public abstract class RecentsView<
         }
 
         final boolean sendUserLeaveHint = toRecents && shouldPip;
-        if (sendUserLeaveHint && !PipFlags.isPip2ExperimentEnabled()) {
+        if (sendUserLeaveHint
+                && !PipFlags.isPip2ExperimentEnabled()
+                && !Utilities.ATLEAST_CINNAMON_BUN) {
             // Notify the SysUI to use fade-in animation when entering PiP from live tile.
             // Note: PiP2 handles entering differently, so skip if enable_pip2=true.
             final SystemUiProxy systemUiProxy = SystemUiProxy.INSTANCE.get(getContext());

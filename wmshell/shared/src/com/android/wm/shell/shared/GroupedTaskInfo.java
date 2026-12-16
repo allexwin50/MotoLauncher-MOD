@@ -21,8 +21,10 @@ import static android.content.Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS;
 import static android.view.Display.INVALID_DISPLAY;
 
 import android.annotation.IntDef;
+import android.app.ActivityTaskManager;
 import android.app.ActivityManager.RecentTaskInfo;
 import android.app.TaskInfo;
+import android.graphics.Rect;
 import android.os.BadParcelableException;
 import android.os.Build;
 import android.os.Parcel;
@@ -341,7 +343,53 @@ public class GroupedTaskInfo implements Parcelable {
         if (mType == TYPE_MIXED) {
             throw new IllegalStateException("No split bounds for a mixed task");
         }
-        return mSplitBounds;
+        if (mSplitBounds != null) {
+            return mSplitBounds;
+        }
+        if (mType == TYPE_SPLIT && mSplitBoundsFlexible != null
+                && mSplitBoundsFlexible.taskIds != null
+                && mSplitBoundsFlexible.taskIds.size() >= 2
+                && mSplitBoundsFlexible.bounds != null
+                && mSplitBoundsFlexible.bounds.size() >= 2) {
+            Integer id0 = mSplitBoundsFlexible.taskIds.get(0);
+            Integer id1 = mSplitBoundsFlexible.taskIds.get(1);
+            Rect raw0 = mSplitBoundsFlexible.bounds.get(0);
+            Rect raw1 = mSplitBoundsFlexible.bounds.get(1);
+            if (id0 != null && id1 != null
+                    && id0 != ActivityTaskManager.INVALID_TASK_ID
+                    && id1 != ActivityTaskManager.INVALID_TASK_ID
+                    && !id0.equals(id1)
+                    && raw0 != null && raw1 != null) {
+                Rect b0 = new Rect(raw0);
+                Rect b1 = new Rect(raw1);
+                if (!b0.isEmpty() && !b1.isEmpty() && !b0.equals(b1)) {
+                    boolean firstIsLeftTop;
+                    if (b0.bottom <= b1.top || b1.bottom <= b0.top) {
+                        firstIsLeftTop = b0.top <= b1.top;
+                    } else if (b0.right <= b1.left || b1.right <= b0.left) {
+                        firstIsLeftTop = b0.left <= b1.left;
+                    } else {
+                        firstIsLeftTop = b0.top != b1.top
+                                ? b0.top < b1.top
+                                : b0.left <= b1.left;
+                    }
+                    int leftTopId = firstIsLeftTop ? id0 : id1;
+                    int rightBottomId = firstIsLeftTop ? id1 : id0;
+                    Rect leftTopBounds = firstIsLeftTop ? b0 : b1;
+                    Rect rightBottomBounds = firstIsLeftTop ? b1 : b0;
+                    if (rightBottomBounds.right > leftTopBounds.left
+                            && rightBottomBounds.bottom > leftTopBounds.top) {
+                        return new SplitBounds(
+                                leftTopBounds,
+                                rightBottomBounds,
+                                leftTopId,
+                                rightBottomId,
+                                mSplitBoundsFlexible.snapPosition);
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /**
