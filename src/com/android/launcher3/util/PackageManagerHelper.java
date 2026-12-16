@@ -149,9 +149,9 @@ public class PackageManagerHelper {
 
     // Lawnchair
     public static Intent getStyleWallpapersAltIntent(Context context) {
-        return new Intent(Intent.ACTION_SET_WALLPAPER).setComponent(
+        return new Intent(Intent.ACTION_MAIN).setComponent(
             new ComponentName(context.getString(R.string.wallpaper_picker_package_alt),
-                "com.android.customization.picker.CustomizationPickerActivity"));
+                "com.motorola.personalize.app.MainActivity"));
     }
 
     /**

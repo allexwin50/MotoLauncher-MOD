@@ -44,12 +44,14 @@ object MotoSystemSettings {
     )
 
     private val PERSONALIZE_COMPONENTS = listOf(
+        "com.motorola.personalize.app.MainActivity",
         "com.motorola.personalize.app.PersonalizeActivity",
-        "com.motorola.personalize.PersonalizeActivity",
         "com.motorola.personalize.MainActivity",
+        "com.motorola.personalize.PersonalizeActivity",
         "com.android.wallpaper.ThemesMainActivity",
-        "com.android.customization.picker.CustomizationPickerActivity",
         "com.motorola.personalize.app.StylesActivity",
+        "com.android.customization.picker.CustomizationPickerActivity",
+        "com.motorola.styles.app.MainActivity",
         "com.motorola.styles.app.PersonalizeActivity",
         "com.motorola.styles.MainActivity",
         "com.motorola.styles.app.StylesActivity",
@@ -135,6 +137,28 @@ object MotoSystemSettings {
         val candidates = ArrayList<Intent>()
 
         for (pkg in installedPackages) {
+            for (cls in PERSONALIZE_COMPONENTS) {
+                val component = ComponentName(pkg, cls)
+                val info = try {
+                    pm.getActivityInfo(component, 0)
+                } catch (_: Throwable) {
+                    null
+                }
+                if (canLaunchActivity(context, info)) {
+                    val key = "${info!!.packageName}/${info.name}"
+                    if (seenComponents.add(key)) {
+                        candidates.add(
+                            Intent(Intent.ACTION_MAIN)
+                                .setComponent(ComponentName(info.packageName, info.name))
+                                .addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                                ),
+                        )
+                    }
+                }
+            }
+
             for (action in PERSONALIZE_ACTIONS) {
                 val intent = Intent(action).setPackage(pkg)
                 addResolvedCandidates(
@@ -145,29 +169,6 @@ object MotoSystemSettings {
                     seenComponents,
                     candidates,
                 )
-            }
-
-            for (cls in PERSONALIZE_COMPONENTS) {
-                val compIntent = Intent().setComponent(ComponentName(pkg, cls))
-                val ri = try {
-                    pm.resolveActivity(compIntent, 0)
-                } catch (_: Throwable) {
-                    null
-                }
-                val info = ri?.activityInfo
-                if (canLaunchActivity(context, info)) {
-                    val key = "${info!!.packageName}/${info.name}"
-                    if (seenComponents.add(key)) {
-                        candidates.add(
-                            Intent()
-                                .setComponent(ComponentName(info.packageName, info.name))
-                                .addFlags(
-                                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
-                                ),
-                        )
-                    }
-                }
             }
 
             val launch = try {
