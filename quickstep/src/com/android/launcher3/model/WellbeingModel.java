@@ -74,7 +74,7 @@ import javax.inject.Inject;
 public final class WellbeingModel implements SafeCloseable {
     private static final String TAG = "WellbeingModel";
     private static final int[] RETRY_TIMES_MS = {5000, 15000, 30000};
-    private static final boolean DEBUG = true;
+    private static final boolean DEBUG = false;
 
     // Welbeing contract
     private static final String PATH_ACTIONS = "actions";

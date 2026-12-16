@@ -136,12 +136,22 @@ public class RecentsAnimationCallbacks implements
             notifyAnimationCanceled();
             animationController.finish(false /* toHome */, false /* sendUserLeaveHint */,
                     null /* finishCb */);
+            RemoteAnimationTargets.releaseTargets(appTargets);
+            RemoteAnimationTargets.releaseTargets(wallpaperTargets);
+            if (transitionInfo != null) {
+                transitionInfo.releaseAllSurfaces();
+            }
             return;
         }
 
         mController = new RecentsAnimationController(animationController,
                 this::onAnimationFinished);
         if (mCancelled) {
+            RemoteAnimationTargets.releaseTargets(appTargets);
+            RemoteAnimationTargets.releaseTargets(wallpaperTargets);
+            if (transitionInfo != null) {
+                transitionInfo.releaseAllSurfaces();
+            }
             Utilities.postAsyncCallback(MAIN_EXECUTOR.getHandler(),
                     mController::finishAnimationToApp);
         } else {

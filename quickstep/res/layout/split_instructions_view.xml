@@ -25,7 +25,7 @@
     android:paddingBottom="@dimen/split_instructions_vertical_padding"
     android:elevation="@dimen/split_instructions_elevation"
     android:visibility="gone">
-    <androidx.appcompat.widget.AppCompatTextView
+    <TextView
         android:id="@+id/split_instructions_text"
         android:layout_height="wrap_content"
         android:layout_width="wrap_content"
@@ -33,7 +33,7 @@
         android:text="@string/toast_split_select_app"
         android:layout_weight="1" />
 
-    <androidx.appcompat.widget.AppCompatTextView
+    <TextView
         android:id="@+id/split_instructions_text_cancel"
         android:layout_height="wrap_content"
         android:layout_width="wrap_content"

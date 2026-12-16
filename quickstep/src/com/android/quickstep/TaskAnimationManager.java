@@ -212,6 +212,10 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
                     // It's possible for the recents animation to have finished and be cleaned up
                     // by the time we process the start callback, and in that case, just we can skip
                     // handling this call entirely
+                    targets.release();
+                    if (transitionInfo != null) {
+                        transitionInfo.releaseAllSurfaces();
+                    }
                     return;
                 }
                 mController = controller;
@@ -299,6 +303,10 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
                         if (recentsView != null) {
                             recentsView.finishRecentsAnimation(true, null);
                         }
+                        RemoteAnimationTargets.releaseTargets(appearedTaskTargets);
+                        if (transitionInfo != null) {
+                            transitionInfo.releaseAllSurfaces();
+                        }
                         return;
                     }
                 }
@@ -326,8 +334,14 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
                             true /*shown*/, null /* animatorHandler */);
                 }
                 if (mController != null) {
+                    RemoteAnimationTargets.releaseTargets(mLastAppearedTaskTargets);
                     mLastAppearedTaskTargets = appearedTaskTargets;
                     mLastGestureState.updateLastAppearedTaskTargets(mLastAppearedTaskTargets);
+                } else {
+                    RemoteAnimationTargets.releaseTargets(appearedTaskTargets);
+                }
+                if (transitionInfo != null) {
+                    transitionInfo.releaseAllSurfaces();
                 }
             }
         });
@@ -600,9 +614,15 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
         mCallbacks = null;
         mLauncherDestroyCallbackSet = false;
         mTargets = null;
-        mTransitionInfo = null;
+        if (mTransitionInfo != null) {
+            mTransitionInfo.releaseAllSurfaces();
+            mTransitionInfo = null;
+        }
         mLastGestureState = null;
-        mLastAppearedTaskTargets = null;
+        if (mLastAppearedTaskTargets != null) {
+            RemoteAnimationTargets.releaseTargets(mLastAppearedTaskTargets);
+            mLastAppearedTaskTargets = null;
+        }
     }
 
     @Nullable

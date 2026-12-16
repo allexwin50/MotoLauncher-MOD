@@ -192,7 +192,13 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
                         mLauncher.depthController.stateDepth.value,
                     ) {
                         depthController.dispose()
-                        SurfaceControl.Transaction().remove(dimLayer).apply()
+                        val transaction = SurfaceControl.Transaction()
+                        try {
+                            transaction.remove(dimLayer).apply()
+                        } finally {
+                            transaction.close()
+                            dimLayer.release()
+                        }
                     }.start()
                 } else {
                     createDepthAnimator(

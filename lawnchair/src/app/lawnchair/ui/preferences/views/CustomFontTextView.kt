@@ -1,7 +1,7 @@
 package app.lawnchair.ui.preferences.views
 
 import android.content.Context
-import androidx.appcompat.widget.AppCompatTextView
+import android.widget.TextView
 import app.lawnchair.font.FontCache
 import app.lawnchair.ui.util.ViewPool
 import app.lawnchair.util.runOnMainThread
@@ -11,7 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class CustomFontTextView(context: Context) :
-    AppCompatTextView(context),
+    TextView(context),
     ViewPool.Recyclable {
 
     private var job: Job? = null

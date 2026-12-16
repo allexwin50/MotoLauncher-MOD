@@ -298,9 +298,15 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
     }
 
     private int validateNewPage(int newPage) {
+        int pageCount = getPageCount();
+        if (pageCount <= 0) {
+            return 0;
+        }
+        // Clamp before bounds checking so INVALID_PAGE or stale indices stay in range.
+        newPage = Utilities.boundToRange(newPage, 0, pageCount - 1);
         newPage = ensureWithinScrollBounds(newPage);
         // Ensure that it is clamped by the actual set of children in all cases
-        newPage = Utilities.boundToRange(newPage, 0, getPageCount() - 1);
+        newPage = Utilities.boundToRange(newPage, 0, pageCount - 1);
 
         if (getPanelCount() > 1) {
             // Always return left most panel as new page
@@ -408,26 +414,52 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
      * @return The closest page to the provided page that is within mMinScrollX and mMaxScrollX.
      */
     private int ensureWithinScrollBounds(int page) {
-        int dir = !mIsRtl ? 1 : - 1;
-        int currScroll = getScrollForPage(page);
-        int prevScroll;
-        while (currScroll < mMinScroll) {
-            page += dir;
-            prevScroll = currScroll;
-            currScroll = getScrollForPage(page);
-            if (currScroll <= prevScroll) {
-                Log.e(TAG, "validateNewPage: failed to find a page > mMinScrollX");
-                break;
-            }
+        int pageCount = getPageCount();
+        if (pageCount <= 0) {
+            return 0;
         }
-        while (currScroll > mMaxScroll) {
-            page -= dir;
-            prevScroll = currScroll;
-            currScroll = getScrollForPage(page);
-            if (currScroll >= prevScroll) {
-                Log.e(TAG, "validateNewPage: failed to find a page < mMaxScrollX");
-                break;
+        page = Utilities.boundToRange(page, 0, pageCount - 1);
+        int dir = !mIsRtl ? 1 : -1;
+        int currScroll = getScrollForPage(page);
+        if (currScroll < mMinScroll) {
+            int candidate = page + dir;
+            while (candidate >= 0 && candidate < pageCount) {
+                int candidateScroll = getScrollForPage(candidate);
+                if (candidateScroll >= mMinScroll) {
+                    return candidate;
+                }
+                candidate += dir;
             }
+            int bestPage = page;
+            int bestScroll = currScroll;
+            for (int i = 0; i < pageCount; i++) {
+                int s = getScrollForPage(i);
+                if (s >= mMinScroll && (bestScroll < mMinScroll || s < bestScroll)) {
+                    bestScroll = s;
+                    bestPage = i;
+                }
+            }
+            return bestPage;
+        }
+        if (currScroll > mMaxScroll) {
+            int candidate = page - dir;
+            while (candidate >= 0 && candidate < pageCount) {
+                int candidateScroll = getScrollForPage(candidate);
+                if (candidateScroll <= mMaxScroll) {
+                    return candidate;
+                }
+                candidate -= dir;
+            }
+            int bestPage = page;
+            int bestScroll = currScroll;
+            for (int i = 0; i < pageCount; i++) {
+                int s = getScrollForPage(i);
+                if (s <= mMaxScroll && (bestScroll > mMaxScroll || s > bestScroll)) {
+                    bestScroll = s;
+                    bestPage = i;
+                }
+            }
+            return bestPage;
         }
         return page;
     }
@@ -772,6 +804,7 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
         mPageScrolls = pageScrolls;
 
         if (childCount == 0) {
+            updateMinAndMaxScrollX();
             onPageScrollsInitialized();
             return;
         }

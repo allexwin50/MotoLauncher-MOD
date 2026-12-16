@@ -69,27 +69,32 @@ class SlideInRemoteTransition(
             }
         }
         startT.apply()
+        startT.close()
 
         anim.addUpdateListener {
             val t = Transaction()
-            closingStartBounds.keys.forEach {
-                // Translate the surface from its original position on-screen to off-screen on the
-                // right (or left in RTL)
-                val startBounds = closingStartBounds[it]
-                val targetX = (if (isRtl) -1 else 1) * (startBounds!!.right + pageSpacing)
-                t.setPosition(it, anim.animatedValue as Float * targetX, 0f)
+            try {
+                closingStartBounds.keys.forEach {
+                    // Translate the surface from its original position on-screen to off-screen on the
+                    // right (or left in RTL)
+                    val startBounds = closingStartBounds[it]
+                    val targetX = (if (isRtl) -1 else 1) * (startBounds!!.right + pageSpacing)
+                    t.setPosition(it, anim.animatedValue as Float * targetX, 0f)
+                }
+                openingEndBounds.keys.forEach {
+                    // Set the alpha in the update listener to prevent one visible frame at the
+                    // beginning
+                    t.setAlpha(it, 1f)
+                    // Translate the surface from off-screen on the left (or left in RTL) to its final
+                    // position on-screen
+                    val endBounds = openingEndBounds[it]
+                    val targetX = (if (isRtl) -1 else 1) * (endBounds!!.right + pageSpacing)
+                    t.setPosition(it, (1f - anim.animatedValue as Float) * -targetX, 0f)
+                }
+                t.apply()
+            } finally {
+                t.close()
             }
-            openingEndBounds.keys.forEach {
-                // Set the alpha in the update listener to prevent one visible frame at the
-                // beginning
-                t.setAlpha(it, 1f)
-                // Translate the surface from off-screen on the left (or left in RTL) to its final
-                // position on-screen
-                val endBounds = openingEndBounds[it]
-                val targetX = (if (isRtl) -1 else 1) * (endBounds!!.right + pageSpacing)
-                t.setPosition(it, (1f - anim.animatedValue as Float) * -targetX, 0f)
-            }
-            t.apply()
         }
         anim.addListener(
             forEndCallback(
@@ -99,6 +104,9 @@ class SlideInRemoteTransition(
                         finishCB.onTransitionFinished(null, t)
                     } catch (e: RemoteException) {
                         // Ignore
+                    } finally {
+                        t.close()
+                        info.releaseAllSurfaces()
                     }
                 }
             )

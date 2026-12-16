@@ -943,10 +943,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         super.onPause();
 
         // If Launcher pauses before both split apps are selected, exit split screen.
-        if (!mSplitSelectStateController.isBothSplitAppsConfirmed() &&
-                !mSplitSelectStateController.isLaunchingFirstAppFullscreen()) {
-            mSplitSelectStateController
-                    .logExitReason(LAUNCHER_SPLIT_SELECTION_EXIT_INTERRUPTED);
+        if (mSplitSelectStateController.isSplitSelectActive()
+                && !mSplitSelectStateController.isBothSplitAppsConfirmed()
+                && !mSplitSelectStateController.isLaunchingFirstAppFullscreen()) {
             mSplitSelectStateController.getSplitAnimationController()
                     .playPlaceholderDismissAnim(this, LAUNCHER_SPLIT_SELECTION_EXIT_INTERRUPTED);
         }

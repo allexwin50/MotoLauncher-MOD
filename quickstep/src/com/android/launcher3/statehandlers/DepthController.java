@@ -139,6 +139,7 @@ public class DepthController extends BaseDepthControllerImpl implements StateHan
      */
     public void dispose() {
         removeSecondaryListeners();
+        setBaseSurface(null);
 
         if (mLauncher.getRootView() != null && mOnAttachListener != null) {
             mLauncher.getRootView().removeOnAttachStateChangeListener(mOnAttachListener);

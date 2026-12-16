@@ -486,6 +486,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         } else if (mBlurSurface != null) {
             Log.d(TAG, "setupBlurSurface: removing blur surface " + mBlurSurface);
             transaction = createTransaction().remove(mBlurSurface);
+            mBlurSurface.release();
             mBlurSurface = null;
         }
         return transaction;

@@ -375,7 +375,11 @@ class SplitAnimationController(val splitSelectStateController: SplitSelectStateC
         duration?.let { animatorSet.duration = it }
         val recentsView: RecentsView<*, *> = container.getOverviewPanel()
         val floatingTask: FloatingTaskView =
-            splitSelectStateController.firstFloatingTaskView ?: return animatorSet
+            splitSelectStateController.firstFloatingTaskView ?: run {
+                splitSelectStateController.logExitReason(splitDismissEvent)
+                splitSelectStateController.resetState()
+                return animatorSet
+            }
 
         // We are in split selection state currently, transitioning to another state
         val dragLayer: BaseDragLayer<*> = container.dragLayer

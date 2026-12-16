@@ -1521,6 +1521,12 @@ public abstract class RecentsView<
             anim.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
+                    RemoteAnimationTargets.releaseTargets(apps);
+                    RemoteAnimationTargets.releaseTargets(wallpaper);
+                    RemoteAnimationTargets.releaseTargets(nonApps);
+                    if (transitionInfo != null) {
+                        transitionInfo.releaseAllSurfaces();
+                    }
                     finishRecentsAnimation(false /* toRecents */, true /*shouldPip*/, null);
                 }
             });
@@ -1528,6 +1534,10 @@ public abstract class RecentsView<
             TaskViewUtils.composeRecentsLaunchAnimator(anim, taskView, apps, wallpaper, nonApps,
                     true /* launcherClosing */, getStateManager(), this,
                     getDepthController(), transitionInfo);
+            if (transitionInfo != null) {
+                anim.addListener(AnimatorListeners.forEndCallback(
+                        transitionInfo::releaseAllSurfaces));
+            }
         }
         anim.start();
     }

@@ -678,6 +678,7 @@ public class SplitSelectStateController {
         private final int mInitialTaskId;
         private final int mSecondTaskId;
         private Consumer<Boolean> mFinishCallback;
+        private TransitionInfo mTransitionInfo;
 
         RemoteSplitLaunchTransitionRunner(int initialTaskId, int secondTaskId,
                 @Nullable Consumer<Boolean> callback) {
@@ -690,11 +691,17 @@ public class SplitSelectStateController {
         public void startAnimation(IBinder transition, TransitionInfo transitionInfo,
                 SurfaceControl.Transaction t,
                 IRemoteTransitionFinishedCallback finishedCallback) {
+            mTransitionInfo = transitionInfo;
             final Runnable finishAdapter = () ->  {
                 try {
                     finishedCallback.onTransitionFinished(null /* wct */, null /* sct */);
                 } catch (RemoteException e) {
                     Log.e(TAG, "Failed to call transition finished callback", e);
+                } finally {
+                    if (mTransitionInfo != null) {
+                        mTransitionInfo.releaseAllSurfaces();
+                        mTransitionInfo = null;
+                    }
                 }
             };
 
@@ -739,6 +746,10 @@ public class SplitSelectStateController {
          */
         @UiThread
         private void cleanup(boolean success) {
+            if (mTransitionInfo != null) {
+                mTransitionInfo.releaseAllSurfaces();
+                mTransitionInfo = null;
+            }
             if (mFinishCallback != null) {
                 mFinishCallback.accept(success);
                 mFinishCallback = null;

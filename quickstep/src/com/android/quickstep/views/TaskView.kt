@@ -283,10 +283,16 @@ constructor(
                 this,
                 context
                     .obtainStyledAttributes(attrs, R.styleable.TaskView, defStyleAttr, defStyleRes)
-                    .getColor(
-                        R.styleable.TaskView_focusBorderColor,
-                        BorderAnimator.DEFAULT_BORDER_COLOR,
-                    ),
+                    .let { ta ->
+                        try {
+                            ta.getColor(
+                                R.styleable.TaskView_focusBorderColor,
+                                BorderAnimator.DEFAULT_BORDER_COLOR,
+                            )
+                        } finally {
+                            ta.recycle()
+                        }
+                    },
             )
 
     private val hoverBorderAnimator: BorderAnimator? =
@@ -304,10 +310,16 @@ constructor(
                             defStyleAttr,
                             defStyleRes,
                         )
-                        .getColor(
-                            R.styleable.TaskView_hoverBorderColor,
-                            BorderAnimator.DEFAULT_BORDER_COLOR,
-                        ),
+                        .let { ta ->
+                            try {
+                                ta.getColor(
+                                    R.styleable.TaskView_hoverBorderColor,
+                                    BorderAnimator.DEFAULT_BORDER_COLOR,
+                                )
+                            } finally {
+                                ta.recycle()
+                            }
+                        },
                 )
             else null
 

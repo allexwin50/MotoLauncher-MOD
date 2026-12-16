@@ -328,6 +328,7 @@ class ScalingWorkspaceRevealAnim(
         setupTransaction.forSurface(blurLayer).setAlpha(0f).setShow()
         surfaceTransactionApplier.scheduleApply(setupTransaction)
 
+        this.blurLayer?.let { removeBlurLayer() }
         this.blurLayer = blurLayer
     }
 
@@ -339,6 +340,7 @@ class ScalingWorkspaceRevealAnim(
                 removalTransaction.forSurface(it).setRemove()
                 surfaceTransactionApplier.scheduleApply(removalTransaction)
             }
+            it.release()
         }
         blurLayer = null
     }

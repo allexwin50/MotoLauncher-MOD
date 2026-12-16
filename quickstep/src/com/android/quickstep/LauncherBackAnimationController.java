@@ -288,15 +288,33 @@ public class LauncherBackAnimationController {
                 IRemoteAnimationFinishedCallback finishedCallback) {
             LauncherBackAnimationController controller = mControllerRef.get();
             if (controller == null) {
+                RemoteAnimationTargets.releaseTargets(apps);
+                RemoteAnimationTargets.releaseTargets(wallpapers);
+                RemoteAnimationTargets.releaseTargets(nonApps);
                 return;
             }
+            RemoteAnimationTargets.releaseTargets(wallpapers);
+            RemoteAnimationTargets.releaseTargets(nonApps);
             final Runnable r = () -> {
-                for (final RemoteAnimationTarget target : apps) {
-                    if (MODE_CLOSING == target.mode) {
-                        controller.mBackTarget = target;
-                    }
-                    if (MODE_OPENING == target.mode) {
-                        controller.mLauncherTarget = target;
+                if (apps != null) {
+                    for (final RemoteAnimationTarget target : apps) {
+                        if (MODE_CLOSING == target.mode) {
+                            if (controller.mBackTarget != null && controller.mBackTarget != target) {
+                                RemoteAnimationTargets.releaseTargets(
+                                        new RemoteAnimationTarget[]{controller.mBackTarget});
+                            }
+                            controller.mBackTarget = target;
+                        } else if (MODE_OPENING == target.mode) {
+                            if (controller.mLauncherTarget != null
+                                    && controller.mLauncherTarget != target) {
+                                RemoteAnimationTargets.releaseTargets(
+                                        new RemoteAnimationTarget[]{controller.mLauncherTarget});
+                            }
+                            controller.mLauncherTarget = target;
+                        } else {
+                            RemoteAnimationTargets.releaseTargets(
+                                    new RemoteAnimationTarget[]{target});
+                        }
                     }
                 }
                 controller.mAnimationFinishedCallback = finishedCallback;
@@ -415,6 +433,9 @@ public class LauncherBackAnimationController {
     }
 
     void addScrimLayer() {
+        if (mScrimLayer != null) {
+            removeScrimLayer();
+        }
         SurfaceControl parent = mLauncherTarget != null ? mLauncherTarget.leash : null;
         if (parent == null || !parent.isValid()) {
             // Parent surface is not ready at the moment. Retry later.
@@ -449,6 +470,7 @@ public class LauncherBackAnimationController {
             mTransaction.remove(mScrimLayer);
             applyTransaction();
         }
+        mScrimLayer.release();
         mScrimLayer = null;
     }
 
@@ -572,14 +594,14 @@ public class LauncherBackAnimationController {
 
     private void finishAnimation() {
         mLauncher.setPredictiveBackToHomeInProgress(false);
-        if (mBackTarget != null && mBackTarget.leash.isValid()) {
-            mBackTarget.leash.release();
+        if (mBackTarget != null) {
+            RemoteAnimationTargets.releaseTargets(new RemoteAnimationTarget[]{mBackTarget});
+            mBackTarget = null;
         }
-        mBackTarget = null;
-        if (mLauncherTarget != null && mLauncherTarget.leash.isValid()) {
-            mLauncherTarget.leash.release();
+        if (mLauncherTarget != null) {
+            RemoteAnimationTargets.releaseTargets(new RemoteAnimationTarget[]{mLauncherTarget});
+            mLauncherTarget = null;
         }
-        mLauncherTarget = null;
         mBackInProgress = false;
         mBackProgress = 0;
         mTransformMatrix.reset();

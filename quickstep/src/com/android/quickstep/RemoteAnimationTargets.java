@@ -140,12 +140,13 @@ public class RemoteAnimationTargets {
         }
         mReleaseChecks.clear();
         mReleased = true;
-        release(unfilteredApps);
-        release(wallpapers);
-        release(nonApps);
+        releaseTargets(unfilteredApps);
+        releaseTargets(wallpapers);
+        releaseTargets(nonApps);
     }
 
-    private static void release(RemoteAnimationTarget[] targets) {
+    /** Releases all surface leashes held by the given remote animation targets. */
+    public static void releaseTargets(RemoteAnimationTarget[] targets) {
         if (targets == null) return;
         for (RemoteAnimationTarget target : targets) {
             if (target.leash != null) {

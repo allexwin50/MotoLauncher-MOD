@@ -46,11 +46,16 @@ class FadeOutRemoteTransition : RemoteTransitionStub() {
             }
         }
         startT.apply()
+        startT.close()
 
         anim.addUpdateListener {
             val t = Transaction()
-            closingControls.forEach { t.setAlpha(it, anim.animatedValue as Float) }
-            t.apply()
+            try {
+                closingControls.forEach { t.setAlpha(it, anim.animatedValue as Float) }
+                t.apply()
+            } finally {
+                t.close()
+            }
         }
         anim.addListener(
             forEndCallback(
@@ -61,6 +66,9 @@ class FadeOutRemoteTransition : RemoteTransitionStub() {
                         finishCB.onTransitionFinished(null, t)
                     } catch (e: RemoteException) {
                         // Ignore
+                    } finally {
+                        t.close()
+                        info.releaseAllSurfaces()
                     }
                 }
             )
