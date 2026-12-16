@@ -122,6 +122,7 @@ public class TaskOverlayFactory implements ResourceBasedOverride {
             TaskShortcutFactory.SAVE_APP_PAIR,
             TaskShortcutFactory.SCREENSHOT,
             TaskShortcutFactory.MODAL,
+            TaskShortcutFactory.LOCK_TASK,
             TaskShortcutFactory.REMOVE_TASK,
     };
 
@@ -206,16 +207,23 @@ public class TaskOverlayFactory implements ResourceBasedOverride {
          */
         public void initOverlay(Task task, @Nullable Bitmap thumbnail, Matrix matrix,
                 boolean rotated) {
-            if (!enableRefactorTaskThumbnail()) {
+            RecentsView recentsView = mTaskContainer.getTaskView().getRecentsView();
+            boolean isCurrentPage = recentsView == null
+                    || mTaskContainer.getTaskView() == recentsView.getCurrentPageTaskView();
+            if (!enableRefactorTaskThumbnail() && isCurrentPage) {
                 getActionsView().updateDisabledFlags(DISABLED_NO_THUMBNAIL, thumbnail == null);
             }
 
-            if (thumbnail != null) {
+            if (thumbnail != null && isCurrentPage) {
                 if (!enableRefactorTaskThumbnail()) {
                     getActionsView().updateDisabledFlags(DISABLED_ROTATED, rotated);
                 }
                 getActionsView().setCallbacks(new OverlayUICallbacksImpl(isRealSnapshot(), task));
             }
+        }
+
+        /** Syncs the overview actions bar UI and callbacks for the currently focused task. */
+        public void syncOverviewActions(Task task) {
         }
 
         /**

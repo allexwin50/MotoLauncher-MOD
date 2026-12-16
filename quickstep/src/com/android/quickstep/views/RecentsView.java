@@ -4359,7 +4359,7 @@ public abstract class RecentsView<
      * * Focused view is a single app
      * * Device is large screen
      */
-    protected void updateCurrentTaskActionsVisibility() {
+    public void updateCurrentTaskActionsVisibility() {
         TaskView taskView = getCurrentPageTaskView();
         boolean isCurrentSplit = taskView instanceof GroupedTaskView;
         GroupedTaskView groupedTaskView = isCurrentSplit ? (GroupedTaskView) taskView : null;
@@ -4375,6 +4375,11 @@ public abstract class RecentsView<
 
         boolean isCurrentDesktop = taskView instanceof DesktopTaskView;
         mActionsView.updateHiddenFlags(HIDDEN_DESKTOP, isCurrentDesktop);
+
+        if (taskView != null && taskView.getFirstTaskContainer() != null) {
+            taskView.getFirstTaskContainer().getOverlay().syncOverviewActions(
+                    taskView.getFirstTaskContainer().getTask());
+        }
     }
 
     /**
@@ -4539,6 +4544,11 @@ public abstract class RecentsView<
         Log.d(TAG, "dismissTask: " + taskId);
 
         if (enableDesktopExplodedView() && taskView instanceof  DesktopTaskView desktopTaskView) {
+            TaskContainer tc = taskView.getTaskContainerById(taskId);
+            if (removeTask && tc != null
+                    && TaskUtilLockState.INSTANCE.isTaskLocked(getContext(), tc.getTask())) {
+                return;
+            }
             desktopTaskView.removeTaskFromExplodedView(taskId, animate);
 
             if (removeTask) {
@@ -4551,6 +4561,22 @@ public abstract class RecentsView<
 
     /** Dismisses the entire [taskView]. */
     public void dismissTaskView(TaskView taskView, boolean animateTaskView, boolean removeTask) {
+        if (taskView == null) {
+            return;
+        }
+        if (removeTask && TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) {
+            if (enableExpressiveDismissTaskMotion() && (!showAsGrid() || enableGridOnlyOverview())) {
+                mDismissUtils.createTaskDismissSpringAnimation(
+                        taskView,
+                        false /* isDismissing */,
+                        new RecentsDismissUtils.DismissedTaskData(0f, 0, 0, 0f),
+                        false /* shouldRemoveTaskView */,
+                        false /* isSplitSelection */);
+            } else {
+                taskView.resetViewTransforms();
+            }
+            return;
+        }
         if (enableExpressiveDismissTaskMotion() && (!showAsGrid() || enableGridOnlyOverview())) {
             mDismissUtils.createTaskDismissSpringAnimation(taskView, removeTask,
                     false /* isSplitSelection */);

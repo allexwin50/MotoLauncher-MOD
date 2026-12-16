@@ -39,7 +39,9 @@ import android.view.ViewGroup
 import android.view.ViewStub
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.Toast
+import app.lawnchair.util.TaskUtilLockState
 import androidx.annotation.IntDef
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
@@ -731,6 +733,7 @@ constructor(
         borderEnabled = false
         hoverBorderVisible = false
         taskViewId = UNBOUND_TASK_VIEW_ID
+        findViewById<ImageView>(R.id.task_lock_indicator)?.visibility = View.GONE
         // TODO(b/390583187): Clean the components UI State when TaskView is recycled.
         taskContainers.forEach { it.destroy() }
     }
@@ -917,6 +920,7 @@ constructor(
                     }
                 }
             }
+            updateLockIndicator()
         }
 
     private fun updateThumbnailValidity(container: TaskContainer) {
@@ -1049,6 +1053,7 @@ constructor(
                 }
             }
             setOrientationState(orientedState)
+            updateLockIndicator()
         }
 
     private fun applyThumbnailSplashAlpha() {
@@ -1753,6 +1758,40 @@ constructor(
                 )
             }
         }
+        updateLockIndicator()
+    }
+
+    /** Updates the visibility and position of the Recents lock badge on this TaskView. */
+    fun updateLockIndicator() {
+        val lockIndicator = findViewById<ImageView>(R.id.task_lock_indicator) ?: return
+        val isLocked =
+            if (this::taskContainers.isInitialized) {
+                TaskUtilLockState.isTaskViewLocked(context, this)
+            } else {
+                false
+            }
+        if (!isLocked) {
+            lockIndicator.visibility = View.GONE
+            return
+        }
+        val density = resources.displayMetrics.density
+        val baseMarginPx = (10f * density).toInt()
+        val showWindowsVisible =
+            this::taskContainers.isInitialized &&
+                taskContainers.any { (it.showWindowsView?.alpha ?: 0f) > 0f }
+        val extraEndPx =
+            if (showWindowsVisible) {
+                resources.getDimensionPixelSize(R.dimen.recents_filter_icon_size) +
+                    (6f * density).toInt()
+            } else {
+                0
+            }
+        lockIndicator.updateLayoutParams<LayoutParams> {
+            topMargin =
+                container.deviceProfile.overviewProfile.taskThumbnailTopMarginPx + baseMarginPx
+            marginEnd = baseMarginPx + extraEndPx
+        }
+        lockIndicator.visibility = View.VISIBLE
     }
 
     /**

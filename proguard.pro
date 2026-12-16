@@ -12,6 +12,7 @@
 # Common rules.
 -keep class android.window.** { *; }
 -keep class android.view.** { *; }
+-keep class com.android.wm.shell.shared.** { *; }
 -keepclassmembers class * implements android.os.Parcelable {
   public static final ** CREATOR;
 }

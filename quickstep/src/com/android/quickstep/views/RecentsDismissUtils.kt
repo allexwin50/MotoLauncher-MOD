@@ -144,6 +144,17 @@ constructor(
         shouldRemoveTaskView: Boolean,
         isSplitSelection: Boolean,
     ): SpringSet? {
+        val isLockedTask =
+            shouldRemoveTaskView &&
+                dismissedTaskView != null &&
+                TaskUtilLockState.isTaskViewLocked(recentsView.context, dismissedTaskView)
+        val effectiveIsDismissing = isDismissing && !isLockedTask
+        val effectiveDismissedTaskData =
+            if (isLockedTask) {
+                dismissedTaskData.copy(finalPosition = 0f)
+            } else {
+                dismissedTaskData
+            }
         val gridEndData = getGridEndData(dismissedTaskView)
         val dismissedTaskSecondaryDimension =
             if (dismissedTaskView == null)
@@ -167,21 +178,21 @@ constructor(
             else {
                 createDismissedTaskViewSpringAnimation(
                     dismissedTaskView,
-                    isDismissing,
+                    effectiveIsDismissing,
                     DismissedTaskData(
                         startVelocity = startVelocity,
-                        dismissLength = dismissedTaskData.dismissLength,
-                        finalPosition = dismissedTaskData.finalPosition,
-                        dismissThreshold = dismissedTaskData.dismissThreshold,
+                        dismissLength = effectiveDismissedTaskData.dismissLength,
+                        finalPosition = effectiveDismissedTaskData.finalPosition,
+                        dismissThreshold = effectiveDismissedTaskData.dismissThreshold,
                     ),
                 )
             }
 
         // SpringSet tracking all dismiss springs before running end-snapping and relayout.
         var springSet =
-            dismissedTaskViewSpring?.let { SpringSet(it, dismissedTaskData.finalPosition) }
+            dismissedTaskViewSpring?.let { SpringSet(it, effectiveDismissedTaskData.finalPosition) }
 
-        if (isDismissing) {
+        if (effectiveIsDismissing) {
             // The spring set that will reflow the tasks to fill the gap left by the dismissed task.
             val reflowSpringSet =
                 createTaskGridReflowSpringSet(
@@ -204,7 +215,7 @@ constructor(
             val neighborSettlingSpringSet =
                 createNeighborSettlingSpringSet(dismissedTaskView, isSpringDirectionVertical = true)
             springSet.playAfterThreshold(
-                driverThreshold = dismissedTaskData.finalPosition,
+                driverThreshold = effectiveDismissedTaskData.finalPosition,
                 triggeredSpringSet = neighborSettlingSpringSet,
                 minVelocity = startVelocity,
             )
@@ -222,7 +233,7 @@ constructor(
             }
         }
         val endRunnable = {
-            if (isDismissing) {
+            if (effectiveIsDismissing) {
                 onEndSnappingAndRelayout(
                     dismissedTaskView,
                     shouldRemoveTaskView,
@@ -345,6 +356,10 @@ constructor(
                     taskView in unlockedSet && recentsView.isTaskViewVisible(taskView)
                 }
                 .mapNotNull { createDismissedTaskViewSpringAnimation(it) }
+        if (allDismissSprings.isEmpty()) {
+            finishClearAll(unlockedTaskViews, hasLocalLockedTasks = lockedTaskViews.isNotEmpty())
+            return
+        }
         SpringSet(SpringAnimation(FloatValueHolder()).setSpring(SpringForce(1f)))
             .playTogether(allDismissSprings)
             .addEndListener {

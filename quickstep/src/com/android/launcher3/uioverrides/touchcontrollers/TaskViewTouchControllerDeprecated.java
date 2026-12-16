@@ -48,6 +48,8 @@ import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
 import com.android.quickstep.views.TaskView;
 
+import app.lawnchair.util.TaskUtilLockState;
+
 /**
  * Touch controller for handling task view card swipes
  *
@@ -172,8 +174,9 @@ public class TaskViewTouchControllerDeprecated<
                         int upDirection = mRecentsView.getPagedOrientationHandler()
                                 .getUpDirection(mIsRtl);
 
-                        // The task can be dragged up to dismiss it
-                        mAllowGoingUp = true;
+                        // Locked tasks cannot be swiped up to dismiss
+                        mAllowGoingUp = !TaskUtilLockState.INSTANCE.isTaskViewLocked(
+                                mContainer, taskView);
 
                         // The task can be dragged down to open it if:
                         // - It's the current page
@@ -358,7 +361,10 @@ public class TaskViewTouchControllerDeprecated<
         boolean goingUp = orientationHandler.isGoingUp(velocity, mIsRtl);
         float progress = mCurrentAnimation.getProgressFraction();
         float interpolatedProgress = mCurrentAnimation.getInterpolatedProgress();
-        if (fling) {
+        if (mCurrentAnimationIsGoingUp && mTaskBeingDragged != null
+                && TaskUtilLockState.INSTANCE.isTaskViewLocked(mContainer, mTaskBeingDragged)) {
+            goingToEnd = false;
+        } else if (fling) {
             goingToEnd = goingUp == mCurrentAnimationIsGoingUp;
         } else {
             goingToEnd = interpolatedProgress > SUCCESS_TRANSITION_PROGRESS;

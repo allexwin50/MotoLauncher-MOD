@@ -25,11 +25,19 @@ class TaskOverlayFactoryImpl(@Suppress("UNUSED_PARAMETER") context: Context) : T
             rotated: Boolean,
         ) {
             super.initOverlay(task, thumbnail, matrix, rotated)
-            if (thumbnail != null) {
-                getActionsView().apply {
-                    setCallbacks(OverlayUICallbacksImpl(isRealSnapshot, task))
-                    updateLockAction(TaskUtilLockState.isTaskLocked(mApplicationContext, task))
-                }
+            val taskView = mTaskContainer.taskView
+            val recentsView = taskView.recentsView
+            if (recentsView == null || taskView == recentsView.currentPageTaskView) {
+                syncOverviewActions(task)
+            }
+        }
+
+        override fun syncOverviewActions(task: Task) {
+            val taskView = mTaskContainer.taskView
+            val isLocked = TaskUtilLockState.isTaskViewLocked(mApplicationContext, taskView)
+            getActionsView().apply {
+                setCallbacks(OverlayUICallbacksImpl(isRealSnapshot, task))
+                updateLockAction(isLocked)
             }
         }
 
@@ -64,14 +72,10 @@ class TaskOverlayFactoryImpl(@Suppress("UNUSED_PARAMETER") context: Context) : T
             }
 
             override fun onLocked() {
-                val component = mTask.key.component ?: return
-                val newLockState = !TaskUtilLockState.isTaskLocked(mApplicationContext, mTask)
-                TaskUtilLockState.setTaskLockState(
-                    mApplicationContext,
-                    component,
-                    newLockState,
-                    mTask.key,
-                )
+                val taskView = mTaskContainer.taskView
+                val newLockState = !TaskUtilLockState.isTaskViewLocked(mApplicationContext, taskView)
+                TaskUtilLockState.setTaskViewLockState(mApplicationContext, taskView, newLockState)
+                taskView.updateLockIndicator()
                 getActionsView().updateLockAction(newLockState)
             }
         }

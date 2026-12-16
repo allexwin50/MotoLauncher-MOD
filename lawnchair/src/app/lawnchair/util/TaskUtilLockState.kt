@@ -75,8 +75,20 @@ object TaskUtilLockState {
     }
 
     fun isTaskViewLocked(context: Context, taskView: TaskView): Boolean {
-        val groupTask = taskView.groupTask ?: return false
-        return isGroupTaskLocked(context, groupTask)
+        val groupTask = taskView.groupTask
+        if (groupTask != null) {
+            return isGroupTaskLocked(context, groupTask)
+        }
+        return taskView.taskContainers.any { isTaskLocked(context, it.task) }
+    }
+
+    fun setTaskViewLockState(context: Context, taskView: TaskView, isState: Boolean) {
+        val tasks = taskView.groupTask?.tasks ?: taskView.taskContainers.map { it.task }
+        tasks.forEach { task ->
+            task.key.component?.let { component ->
+                setTaskLockState(context, component, isState, task.key)
+            }
+        }
     }
 
     fun getTaskLockState(context: Context, componentName: ComponentName, taskKey: Task.TaskKey): Boolean {
@@ -87,10 +99,6 @@ object TaskUtilLockState {
         val taskLockState = LawnchairLockedStateController.initialize(context)
             .getTaskLockState(componentName.toShortString(), taskKey.userId)
         Log.d(TAG, "updateSpecifiedTaskLockState: Checking if the task is locked: $taskLockState")
-        if (taskLockState) {
-            taskKey.baseIntent.component?.let { setTaskLockState(context, it, taskLockState, taskKey) }
-            Log.i(TAG, "updateSpecifiedTaskLockState: Task is locked, clearing the lock state.")
-        }
         return taskLockState
     }
 }

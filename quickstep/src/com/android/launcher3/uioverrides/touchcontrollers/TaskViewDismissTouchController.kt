@@ -268,8 +268,9 @@ CONTAINER : StatefulContainer<T> {
         // When swiping below origin, allow slight undershoot to simulate resisting the movement.
         val isAboveOrigin =
             recentsView.pagedOrientationHandler.isGoingUp(currentDisplacement, isRtl)
+        val isLocked = TaskUtilLockState.isTaskViewLocked(recentsView.context, taskBeingDragged)
         val totalDisplacement =
-            if (isAboveOrigin) boundedDisplacement * verticalFactor
+            if (isAboveOrigin && !isLocked) boundedDisplacement * verticalFactor
             else
                 mapToRange(
                     boundedDisplacement,
@@ -278,7 +279,7 @@ CONTAINER : StatefulContainer<T> {
                     0f,
                     maxUndershoot,
                     DECELERATE,
-                ) * -verticalFactor
+                ) * (if (isAboveOrigin) verticalFactor else -verticalFactor)
         val dismissFraction = displacement / (dismissLength * verticalFactor).toFloat()
         taskDragDisplacementValue?.input = totalDisplacement
         RECENTS_SCALE_PROPERTY.setValue(recentsView, getRecentsScale(dismissFraction))

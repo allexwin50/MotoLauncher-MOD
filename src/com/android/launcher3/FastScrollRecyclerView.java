@@ -108,7 +108,7 @@ public abstract class FastScrollRecyclerView extends RecyclerView  {
      * Restore the scroll position to the previously saved position.
      */
     public void restoreScrollPosition() {
-        if (savedScrollPosition != RecyclerView.NO_POSITION) {
+        if (savedScrollPosition != RecyclerView.NO_POSITION && getLayoutManager() != null) {
             scrollToPosition(savedScrollPosition);
         }
     }
@@ -232,6 +232,8 @@ public abstract class FastScrollRecyclerView extends RecyclerView  {
             mScrollbar.reattachThumbToScroll();
         }
         saveScrollPosition();
-        scrollToPosition(savedScrollPosition);
+        if (getLayoutManager() != null) {
+            scrollToPosition(savedScrollPosition);
+        }
     }
 }

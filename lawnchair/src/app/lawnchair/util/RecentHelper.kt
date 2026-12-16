@@ -31,7 +31,7 @@ object RecentHelper {
                         val taskId = taskKey.id
                         packageName = packageName?.replace("unknown", "")
                         if (!packageName.isNullOrEmpty()) {
-                            packageName += "#" + UserHandle.getUserHandleForUid(taskId)
+                            packageName += "#" + taskKey.userId
                             val taskLockState = taskKey.baseIntent.component?.let {
                                 TaskUtilLockState.getTaskLockState(
                                     context,
@@ -41,7 +41,7 @@ object RecentHelper {
                             }
                             if (!isAppLocked(packageName, context) &&
                                 !packageName.contains(BuildConfig.APPLICATION_ID) &&
-                                !taskLockState!!
+                                taskLockState != true
                             ) {
                                 ActivityManagerWrapper.getInstance().removeTask(taskId)
                             }

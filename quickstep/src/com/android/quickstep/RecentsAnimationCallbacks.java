@@ -164,6 +164,9 @@ public class RecentsAnimationCallbacks implements
             if (nonAppTargets == null) {
                 nonAppTargets = new RemoteAnimationTarget[0];
             }
+            if (extras != null) {
+                extras.setClassLoader(getClass().getClassLoader());
+            }
             final RecentsAnimationTargets targets = new RecentsAnimationTargets(appTargets,
                     wallpaperTargets, nonAppTargets, homeContentInsets, minimizedHomeBounds,
                     extras);

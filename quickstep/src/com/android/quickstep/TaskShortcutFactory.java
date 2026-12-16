@@ -318,6 +318,33 @@ public interface TaskShortcutFactory {
         }
     }
 
+    class LockTaskSystemShortcut extends SystemShortcut {
+        private final TaskContainer mTaskContainer;
+        private final boolean mTargetLockedState;
+
+        public LockTaskSystemShortcut(int iconResId, int textResId,
+                RecentsViewContainer container, TaskContainer taskContainer,
+                boolean targetLockedState) {
+            super(iconResId, textResId, container, taskContainer.getTaskView().getFirstItemInfo(),
+                    taskContainer.getTaskView());
+            mTaskContainer = taskContainer;
+            mTargetLockedState = targetLockedState;
+        }
+
+        @Override
+        public void onClick(View view) {
+            TaskView taskView = mTaskContainer.getTaskView();
+            dismissTaskMenuView();
+            TaskUtilLockState.INSTANCE.setTaskViewLockState(
+                    taskView.getContext().getApplicationContext(), taskView, mTargetLockedState);
+            taskView.updateLockIndicator();
+            RecentsView<?, ?> recentsView = taskView.getRecentsView();
+            if (recentsView != null) {
+                recentsView.updateCurrentTaskActionsVisibility();
+            }
+        }
+    }
+
     /**
      * Does NOT add split options in the following scenarios:
      * * 1. Taskbar is not present AND aren't at least 2 tasks in overview to show split options for
@@ -567,6 +594,27 @@ public interface TaskShortcutFactory {
 
         @Override
         public boolean showForDesktopTask() {
+            return true;
+        }
+    };
+
+    TaskShortcutFactory LOCK_TASK = new TaskShortcutFactory() {
+        @Override
+        public List<SystemShortcut> getShortcuts(RecentsViewContainer container,
+                TaskContainer taskContainer) {
+            TaskView taskView = taskContainer.getTaskView();
+            boolean isLocked = TaskUtilLockState.INSTANCE.isTaskViewLocked(
+                    taskView.getContext(), taskView);
+            int iconRes = isLocked
+                    ? R.drawable.ic_unlocked_recents
+                    : R.drawable.ic_locked_recents;
+            int labelRes = isLocked ? R.string.action_unlock : R.string.action_lock;
+            return Collections.singletonList(new LockTaskSystemShortcut(
+                    iconRes, labelRes, container, taskContainer, !isLocked));
+        }
+
+        @Override
+        public boolean showForGroupedTask() {
             return true;
         }
     };
