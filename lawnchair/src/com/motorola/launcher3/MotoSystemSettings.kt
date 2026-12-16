@@ -5,7 +5,9 @@ import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Process
 import android.os.UserHandle
@@ -20,6 +22,38 @@ object MotoSystemSettings {
     const val KEY_THEME_OVERLAY_PACKAGES = "theme_customization_overlay_packages"
     const val SYSTEM_ICON_PACK_VALUE = "system"
     const val PERSONALIZE_PACKAGE = "com.motorola.personalize"
+    const val PERSONALIZE_ALT_PACKAGE = "com.motorola.styles"
+
+    private val PERSONALIZE_PACKAGES = listOf(
+        PERSONALIZE_PACKAGE,
+        PERSONALIZE_ALT_PACKAGE,
+    )
+
+    private val PERSONALIZE_ACTIONS = listOf(
+        "com.motorola.personalize.action.PERSONALIZE",
+        "com.motorola.personalize.ACTION_PERSONALIZE",
+        "com.motorola.personalize.PERSONALIZE",
+        "com.motorola.intent.action.PERSONALIZE",
+        "com.motorola.styles.action.PERSONALIZE",
+        "com.motorola.styles.ACTION_PERSONALIZE",
+    )
+
+    private val PERSONALIZE_FALLBACK_ACTIONS = listOf(
+        "com.android.settings.action.EXTRA_SETTINGS",
+        "android.settings.WALLPAPER_SETTINGS",
+    )
+
+    private val PERSONALIZE_COMPONENTS = listOf(
+        "com.motorola.personalize.app.PersonalizeActivity",
+        "com.motorola.personalize.PersonalizeActivity",
+        "com.motorola.personalize.MainActivity",
+        "com.android.wallpaper.ThemesMainActivity",
+        "com.android.customization.picker.CustomizationPickerActivity",
+        "com.motorola.personalize.app.StylesActivity",
+        "com.motorola.styles.app.PersonalizeActivity",
+        "com.motorola.styles.MainActivity",
+        "com.motorola.styles.app.StylesActivity",
+    )
 
     private const val MOTO_SETTINGS_SECURE_CLASS =
         "com.motorola.android.provider.MotorolaSettings\$Secure"
@@ -28,39 +62,210 @@ object MotoSystemSettings {
     private const val WINDOWING_MODE_FREEFORM = 5
     private const val FLAG_INHERITABLE_MOTO_GLOBAL_FREEFORM = 0x1
 
-    @Volatile
-    private var personalizeInstalledCache: Boolean? = null
+    private fun getInstalledPersonalizePackages(context: Context): List<String> {
+        val pm = context.packageManager
+        return PERSONALIZE_PACKAGES.filter { pkg ->
+            try {
+                pm.getPackageInfo(pkg, 0) != null
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
 
     @JvmStatic
     fun isPersonalizeInstalled(context: Context): Boolean {
-        personalizeInstalledCache?.let { return it }
-        val installed = try {
-            context.packageManager.getPackageInfo(PERSONALIZE_PACKAGE, 0) != null
-        } catch (_: Throwable) {
-            false
+        return getInstalledPersonalizePackages(context).isNotEmpty()
+    }
+
+    private fun canLaunchActivity(context: Context, info: ActivityInfo?): Boolean {
+        if (info == null || !info.enabled || !info.exported) return false
+        val perm = info.permission
+        if (!perm.isNullOrEmpty()) {
+            try {
+                if (context.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+                    return false
+                }
+            } catch (_: Throwable) {
+                return false
+            }
         }
-        personalizeInstalledCache = installed
-        return installed
+        return true
+    }
+
+    private fun addResolvedCandidates(
+        context: Context,
+        pm: PackageManager,
+        intent: Intent,
+        flags: Int,
+        seenComponents: MutableSet<String>,
+        out: MutableList<Intent>,
+        preserveOriginalIntent: Boolean = true,
+    ) {
+        val resolved = try {
+            pm.queryIntentActivities(intent, flags)
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        for (ri in resolved) {
+            val info = ri.activityInfo ?: continue
+            if (!canLaunchActivity(context, info)) continue
+            val key = "${info.packageName}/${info.name}"
+            if (!seenComponents.add(key)) continue
+            val candidate = if (preserveOriginalIntent) {
+                Intent(intent)
+                    .setComponent(ComponentName(info.packageName, info.name))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            } else {
+                Intent()
+                    .setComponent(ComponentName(info.packageName, info.name))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            out.add(candidate)
+        }
+    }
+
+    @JvmStatic
+    fun createPersonalizeCandidateIntents(context: Context): List<Intent> {
+        val installedPackages = getInstalledPersonalizePackages(context)
+        if (installedPackages.isEmpty()) return emptyList()
+
+        val pm = context.packageManager
+        val seenComponents = LinkedHashSet<String>()
+        val candidates = ArrayList<Intent>()
+
+        for (pkg in installedPackages) {
+            for (action in PERSONALIZE_ACTIONS) {
+                val intent = Intent(action).setPackage(pkg)
+                addResolvedCandidates(
+                    context,
+                    pm,
+                    intent,
+                    0,
+                    seenComponents,
+                    candidates,
+                )
+            }
+
+            for (cls in PERSONALIZE_COMPONENTS) {
+                val compIntent = Intent().setComponent(ComponentName(pkg, cls))
+                val ri = try {
+                    pm.resolveActivity(compIntent, 0)
+                } catch (_: Throwable) {
+                    null
+                }
+                val info = ri?.activityInfo
+                if (canLaunchActivity(context, info)) {
+                    val key = "${info!!.packageName}/${info.name}"
+                    if (seenComponents.add(key)) {
+                        candidates.add(
+                            Intent()
+                                .setComponent(ComponentName(info.packageName, info.name))
+                                .addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                                ),
+                        )
+                    }
+                }
+            }
+
+            val launch = try {
+                pm.getLaunchIntentForPackage(pkg)
+            } catch (_: Throwable) {
+                null
+            }
+            val launchComp = launch?.component
+            if (launch != null && launchComp != null) {
+                val ri = try {
+                    pm.resolveActivity(launch, 0)
+                } catch (_: Throwable) {
+                    null
+                }
+                if (canLaunchActivity(context, ri?.activityInfo)) {
+                    val key = "${launchComp.packageName}/${launchComp.className}"
+                    if (seenComponents.add(key)) {
+                        candidates.add(
+                            Intent(launch).addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            addResolvedCandidates(
+                context,
+                pm,
+                Intent(Intent.ACTION_MAIN).setPackage(pkg),
+                0,
+                seenComponents,
+                candidates,
+            )
+
+            for (action in PERSONALIZE_FALLBACK_ACTIONS) {
+                addResolvedCandidates(
+                    context,
+                    pm,
+                    Intent(action).setPackage(pkg),
+                    0,
+                    seenComponents,
+                    candidates,
+                )
+            }
+
+            try {
+                val pkgInfo = pm.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES)
+                val activities = pkgInfo.activities ?: emptyArray()
+                val scored = activities
+                    .filter { canLaunchActivity(context, it) }
+                    .mapNotNull { info ->
+                        val lower = info.name.lowercase()
+                        val score = when {
+                            "ringtone" in lower || "sound" in lower || "crop" in lower ||
+                                "iconpacks" in lower -> -1
+                            "personalize" in lower -> 100
+                            "themesmain" in lower -> 90
+                            "customizationpicker" in lower -> 85
+                            lower.endsWith(".mainactivity") -> 80
+                            "styles" in lower -> 70
+                            "themeedit" in lower -> 40
+                            else -> 10
+                        }
+                        if (score < 0) null else score to info
+                    }
+                    .sortedByDescending { it.first }
+                for ((_, info) in scored) {
+                    val key = "${info.packageName}/${info.name}"
+                    if (seenComponents.add(key)) {
+                        candidates.add(
+                            Intent()
+                                .setComponent(ComponentName(info.packageName, info.name))
+                                .addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                                ),
+                        )
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+
+            addResolvedCandidates(
+                context,
+                pm,
+                Intent(Intent.ACTION_SET_WALLPAPER).setPackage(pkg),
+                0,
+                seenComponents,
+                candidates,
+            )
+        }
+        return candidates
     }
 
     @JvmStatic
     fun createPersonalizeIntent(context: Context): Intent? {
-        if (!isPersonalizeInstalled(context)) return null
-        val pm = context.packageManager
-        val explicit = Intent("com.motorola.personalize.action.PERSONALIZE")
-            .setPackage(PERSONALIZE_PACKAGE)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        if (pm.resolveActivity(explicit, 0) != null) return explicit
-
-        val launch = pm.getLaunchIntentForPackage(PERSONALIZE_PACKAGE)
-        if (launch != null) {
-            return launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
-        val wallpaperIntent = Intent(Intent.ACTION_SET_WALLPAPER)
-            .setPackage(PERSONALIZE_PACKAGE)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        if (pm.resolveActivity(wallpaperIntent, 0) != null) return wallpaperIntent
-        return null
+        return createPersonalizeCandidateIntents(context).firstOrNull()
     }
 
     @JvmStatic

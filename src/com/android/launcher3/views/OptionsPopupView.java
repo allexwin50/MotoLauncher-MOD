@@ -261,8 +261,7 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
             Toast.makeText(launcher, message, Toast.LENGTH_SHORT).show();
             return false;
         }
-        Intent personalizeIntent = MotoSystemSettings.createPersonalizeIntent(launcher);
-        if (personalizeIntent != null) {
+        for (Intent personalizeIntent : MotoSystemSettings.createPersonalizeCandidateIntents(launcher)) {
             personalizeIntent
                     .putExtra(EXTRA_WALLPAPER_OFFSET,
                             launcher.getWorkspace().getWallpaperOffsetForCenterPage())

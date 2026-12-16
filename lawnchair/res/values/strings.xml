@@ -1119,4 +1119,5 @@
     <string name="moto_hide_gesture_pill_description">Hides the bottom navigation pill (automatically disables search with gesture bar).</string>
     <string name="moto_open_in_popout">Open in pop-up</string>
     <string name="moto_personalize_theme_subtitle">Managed by Personalize</string>
+    <string name="moto_personalize_button_text">Personalize</string>
 </resources>

@@ -860,4 +860,5 @@
     <string name="lawnchair_actions">Ações</string>
     <string name="lawnchair_action_failed">Erro ao executar a ação</string>
     <string name="please_wait">Por favor, aguarde…</string>
+    <string name="moto_personalize_button_text">Personalizar</string>
 </resources>

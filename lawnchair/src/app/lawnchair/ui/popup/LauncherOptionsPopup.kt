@@ -12,6 +12,7 @@ import com.android.launcher3.Utilities
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
 import com.android.launcher3.popup.SystemShortcut
 import com.android.launcher3.views.OptionsPopupView.OptionItem
+import com.motorola.launcher3.MotoSystemSettings
 import com.patrykmichalik.opto.core.setBlocking
 import kotlinx.coroutines.flow.first
 
@@ -67,10 +68,17 @@ object LauncherOptionsPopup {
         val optionOrder = prefs2
             .launcherPopupOrder.firstCached().toLauncherOptions()
 
-        val wallpaperResString =
-            if (Utilities.existsStyleWallpapers(launcher)) R.string.styles_wallpaper_button_text else R.string.wallpapers
-        val wallpaperResDrawable =
-            if (Utilities.existsStyleWallpapers(launcher)) R.drawable.ic_palette else R.drawable.ic_wallpaper
+        val usePersonalize = MotoSystemSettings.isPersonalizeInstalled(launcher)
+        val wallpaperResString = when {
+            usePersonalize -> R.string.moto_personalize_button_text
+            Utilities.existsStyleWallpapers(launcher) -> R.string.styles_wallpaper_button_text
+            else -> R.string.wallpapers
+        }
+        val wallpaperResDrawable = if (usePersonalize || Utilities.existsStyleWallpapers(launcher)) {
+            R.drawable.ic_palette
+        } else {
+            R.drawable.ic_wallpaper
+        }
 
         val optionsList = mapOf(
             "lock" to OptionItem(
@@ -189,7 +197,7 @@ object LauncherOptionsPopup {
             )
 
             "wallpaper" -> LauncherOptionMetadata(
-                label = R.string.styles_wallpaper_button_text,
+                label = R.string.moto_personalize_button_text,
                 icon = R.drawable.ic_palette,
             )
 
