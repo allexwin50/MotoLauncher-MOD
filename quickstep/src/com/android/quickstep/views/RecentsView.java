@@ -4569,7 +4569,7 @@ public abstract class RecentsView<
                 mDismissUtils.createTaskDismissSpringAnimation(
                         taskView,
                         false /* isDismissing */,
-                        new RecentsDismissUtils.DismissedTaskData(0f, 0, 0, 0f),
+                        new RecentsDismissUtils.DismissedTaskData(0f, 0, 0f, 0),
                         false /* shouldRemoveTaskView */,
                         false /* isSplitSelection */);
             } else {

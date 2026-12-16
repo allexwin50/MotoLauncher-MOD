@@ -5,7 +5,6 @@ import android.app.ActivityManager
 import android.app.ActivityTaskManager
 import android.content.Context
 import android.os.Process
-import android.os.UserHandle
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.launcher
 import com.android.launcher3.BuildConfig

@@ -1789,7 +1789,7 @@ constructor(
         lockIndicator.updateLayoutParams<LayoutParams> {
             topMargin =
                 container.deviceProfile.overviewProfile.taskThumbnailTopMarginPx + baseMarginPx
-            marginEnd = baseMarginPx + extraEndPx
+            setMarginEnd(baseMarginPx + extraEndPx)
         }
         lockIndicator.visibility = View.VISIBLE
     }
