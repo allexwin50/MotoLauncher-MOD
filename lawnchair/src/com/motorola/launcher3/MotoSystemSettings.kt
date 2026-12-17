@@ -296,7 +296,7 @@ object MotoSystemSettings {
 
     @JvmStatic
     fun isHideGesturePillEnabled(context: Context): Boolean {
-        val motoValue = getMotoSecureInt(context, KEY_HIDE_GESTURE_PILL, 0)
+        val motoValue = getMotoSecureIntDirect(context, KEY_HIDE_GESTURE_PILL, 0)
         val secureValue = try {
             Settings.Secure.getInt(context.contentResolver, KEY_HIDE_GESTURE_PILL, 0)
         } catch (_: Throwable) {
@@ -519,6 +519,26 @@ object MotoSystemSettings {
         }
         return try {
             Settings.Secure.getInt(context.contentResolver, key, defaultValue)
+        } catch (_: Throwable) {
+            defaultValue
+        }
+    }
+
+    private fun getMotoSecureIntDirect(
+        context: Context,
+        key: String,
+        defaultValue: Int,
+    ): Int {
+        return try {
+            val clazz = Class.forName(MOTO_SETTINGS_SECURE_CLASS)
+            val method = clazz.getMethod(
+                "getInt",
+                ContentResolver::class.java,
+                String::class.java,
+                java.lang.Integer.TYPE,
+            )
+            (method.invoke(null, context.contentResolver, key, defaultValue) as? Int)
+                ?: defaultValue
         } catch (_: Throwable) {
             defaultValue
         }
