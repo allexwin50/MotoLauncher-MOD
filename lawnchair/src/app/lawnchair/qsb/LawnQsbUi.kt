@@ -317,6 +317,7 @@ fun LawnQsbUi(
     style: QsbStyle,
     actions: QsbActions,
     modifier: Modifier = Modifier,
+    showSearchRipple: Boolean = true,
 ) {
     val density = LocalDensity.current
     val cornerRadius = with(density) { style.cornerRadiusPx.toDp() }
@@ -373,10 +374,14 @@ fun LawnQsbUi(
                         onClick = actions.onQsbClick,
                         onLongClick = actions.onQsbLongClick,
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            focusRingShape = innerShape,
-                        ),
+                        indication = if (showSearchRipple) {
+                            ripple(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                focusRingShape = innerShape,
+                            )
+                        } else {
+                            null
+                        },
                     ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -469,10 +474,14 @@ fun LawnQsbUi(
             onClick = actions.onQsbClick,
             onLongClick = actions.onQsbLongClick,
             interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(
-                color = MaterialTheme.colorScheme.onSurface,
-                focusRingShape = outerShape,
-            ),
+            indication = if (showSearchRipple) {
+                ripple(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    focusRingShape = outerShape,
+                )
+            } else {
+                null
+            },
         )
         .addIf(style.strokeWidthPx > 0f) {
             border(strokeWidth, ComposeColor(style.strokeColor), outerShape)

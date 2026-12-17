@@ -18,7 +18,7 @@ import org.json.JSONObject
 
 object MotoSystemSettings {
     const val KEY_SEARCH_ALL_ENTRYPOINTS = "search_all_entrypoints_enabled"
-    const val KEY_HIDE_GESTURE_PILL = "hide_gesture_pill"
+    const val KEY_HIDE_BUTTON_NAVIGATION_BAR = "hide_button_navigation_bar"
     const val KEY_THREE_FINGER_SPLIT_SCREEN =
         "three_finger_split_screen_gesture_enabled"
     const val KEY_PREF_ICON_PACK = "pref_icon_pack"
@@ -297,9 +297,9 @@ object MotoSystemSettings {
 
     @JvmStatic
     fun isHideGesturePillEnabled(context: Context): Boolean {
-        val motoValue = getMotoSecureIntDirect(context, KEY_HIDE_GESTURE_PILL, 0)
+        val motoValue = getMotoSecureIntDirect(context, KEY_HIDE_BUTTON_NAVIGATION_BAR, 0)
         val secureValue = try {
-            Settings.Secure.getInt(context.contentResolver, KEY_HIDE_GESTURE_PILL, 0)
+            Settings.Secure.getInt(context.contentResolver, KEY_HIDE_BUTTON_NAVIGATION_BAR, 0)
         } catch (_: Throwable) {
             0
         }
@@ -311,10 +311,10 @@ object MotoSystemSettings {
         return try {
             val clazz = Class.forName(MOTO_SETTINGS_SECURE_CLASS)
             val method = clazz.getMethod("getUriFor", String::class.java)
-            method.invoke(null, KEY_HIDE_GESTURE_PILL) as? Uri
+            method.invoke(null, KEY_HIDE_BUTTON_NAVIGATION_BAR) as? Uri
         } catch (_: Throwable) {
             try {
-                Settings.Secure.getUriFor(KEY_HIDE_GESTURE_PILL)
+                Settings.Secure.getUriFor(KEY_HIDE_BUTTON_NAVIGATION_BAR)
             } catch (_: Throwable) {
                 null
             }
@@ -323,7 +323,7 @@ object MotoSystemSettings {
 
     @JvmStatic
     fun isThreeFingerSplitScreenEnabled(context: Context): Boolean {
-        return getMotoSecureInt(context, KEY_THREE_FINGER_SPLIT_SCREEN, 1) != 1
+        return getMotoSecureInt(context, KEY_THREE_FINGER_SPLIT_SCREEN, 1) == 1
     }
 
     @JvmStatic

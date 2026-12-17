@@ -224,7 +224,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                                 val launcher = context.launcher
                                 launcher.lifecycleScope.launch {
                                     when (searchProvider) {
-                                        Google -> Google.launchAiMode(launcher)
+                                        Google, PixelSearch -> Google.launchAiMode(launcher)
                                         else -> searchProvider.launch(launcher)
                                     }
                                 }
@@ -261,6 +261,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                             state = state,
                             style = style,
                             actions = actions,
+                            showSearchRipple = false,
                         )
                     }
                 }
