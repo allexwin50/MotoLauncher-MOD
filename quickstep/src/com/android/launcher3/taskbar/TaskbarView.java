@@ -29,6 +29,7 @@ import static com.android.launcher3.icons.IconNormalizer.ICON_VISIBLE_AREA_FACTO
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Canvas;
+import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.ArraySet;
@@ -38,6 +39,7 @@ import android.view.InputDevice;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -88,6 +90,13 @@ import app.lawnchair.theme.color.tokens.ColorTokens;
 public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconParent, Insettable,
         DeviceProfile.OnDeviceProfileChangeListener {
     private static final Rect sTmpRect = new Rect();
+    private static final ViewOutlineProvider ROUND_OUTLINE_PROVIDER =
+            new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
+            };
 
     private final int[] mTempOutLocation = new int[2];
     private final Rect mIconLayoutBounds;
@@ -141,6 +150,7 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
 
     private int mMaxNumIcons = 0;
     private int mIdealNumIcons = 0;
+    private final int mGestureNavRecentsTranslationY;
 
     private final int mAllAppsButtonTranslationOffset;
 
@@ -172,6 +182,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
         Resources resources = getResources();
         mIsRtl = Utilities.isRtl(resources);
         mTransientTaskbarMinWidth = resources.getDimension(R.dimen.transient_taskbar_min_width);
+        mGestureNavRecentsTranslationY = resources.getDimensionPixelSize(
+                R.dimen.taskbar_recents_gesture_nav_translation_y);
 
         onDeviceProfileChanged(mActivityContext.getDeviceProfile());
 
@@ -816,7 +828,13 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
 
             if (recentIcon instanceof BubbleTextView btv) {
                 applyGroupTaskToBubbleTextView(btv, task);
+                btv.setOutlineProvider(ROUND_OUTLINE_PROVIDER);
+                btv.setClipToOutline(true);
             }
+            recentIcon.setTranslationY(
+                    mActivityContext.isPhoneGestureNavMode()
+                            ? -mGestureNavRecentsTranslationY
+                            : 0);
             setClickAndLongClickListenersForIcon(recentIcon);
             if (enableCursorHoverStates()) {
                 setHoverListenerForIcon(recentIcon);

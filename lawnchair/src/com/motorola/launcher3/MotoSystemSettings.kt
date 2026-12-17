@@ -29,6 +29,19 @@ object MotoSystemSettings {
         PERSONALIZE_ALT_PACKAGE,
     )
 
+    private val THREE_FINGER_SPLIT_SCREEN_KEYS = listOf(
+        "three_finger_swipe_for_split_screen",
+        "three_finger_swipe_for_split",
+        "three_finger_swipe_to_split_screen",
+        "three_finger_swipe_split_screen",
+        "three_finger_swipe_to_split",
+        "three_finger_split_screen",
+        "three_finger_split",
+        "three_finger_swipe_up_for_split_screen",
+        "three_finger_swipe_up_split_screen",
+        "three_finger_swipe",
+    )
+
     private val PERSONALIZE_ACTIONS = listOf(
         "com.motorola.personalize.action.PERSONALIZE",
         "com.motorola.personalize.ACTION_PERSONALIZE",
@@ -297,7 +310,25 @@ object MotoSystemSettings {
 
     @JvmStatic
     fun isHideGesturePillEnabled(context: Context): Boolean {
-        return getMotoSecureInt(context, KEY_HIDE_GESTURE_PILL, 0) == 1
+        val motoValue = getMotoSecureInt(context, KEY_HIDE_GESTURE_PILL, 0)
+        val secureValue = try {
+            Settings.Secure.getInt(context.contentResolver, KEY_HIDE_GESTURE_PILL, 0)
+        } catch (_: Throwable) {
+            0
+        }
+        return motoValue == 1 || secureValue == 1
+    }
+
+    @JvmStatic
+    fun isThreeFingerSplitScreenEnabled(context: Context): Boolean {
+        return THREE_FINGER_SPLIT_SCREEN_KEYS.any { key ->
+            getMotoSecureInt(context, key, 0) == 1 ||
+                try {
+                    Settings.Secure.getInt(context.contentResolver, key, 0) == 1
+                } catch (_: Throwable) {
+                    false
+                }
+        }
     }
 
     @JvmStatic
@@ -563,13 +594,11 @@ object MotoSystemSettings {
             }
         } catch (_: Throwable) {
         }
-        if (!success) {
-            try {
-                success = Settings.Secure.putInt(context.contentResolver, key, value)
-            } catch (_: Throwable) {
-                success = false
-            }
+        val secureSuccess = try {
+            Settings.Secure.putInt(context.contentResolver, key, value)
+        } catch (_: Throwable) {
+            false
         }
-        return success
+        return success || secureSuccess
     }
 }

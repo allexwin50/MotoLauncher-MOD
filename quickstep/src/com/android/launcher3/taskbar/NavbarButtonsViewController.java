@@ -253,6 +253,7 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
             this::onComputeInsetsForSeparateWindow;
     private final RecentsHitboxExtender mHitboxExtender = new RecentsHitboxExtender();
     private ImageView mRecentsButton;
+    private final int mGestureNavRecentsTranslationY;
     private Space mSpace;
 
     private TaskbarTransitions mTaskbarTransitions;
@@ -264,6 +265,8 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
             @Nullable Context navigationBarPanelContext, NearestTouchFrame navButtonsView,
             Handler handler) {
         mContext = context;
+        mGestureNavRecentsTranslationY = context.getResources().getDimensionPixelSize(
+                R.dimen.taskbar_recents_gesture_nav_translation_y);
         mNavigationBarPanelContext = navigationBarPanelContext;
         mWindowManagerProxy = WindowManagerProxy.INSTANCE.get(mContext);
         mNavButtonsView = navButtonsView;
@@ -855,6 +858,12 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                 + imeAdjustmentTranslationY
                 + inAppDisplayAdjustmentTranslationY;
         mNavButtonsView.setTranslationY(mLastSetNavButtonTranslationY);
+        if (mRecentsButton != null) {
+            mRecentsButton.setTranslationY(
+                    mContext.isPhoneGestureNavMode()
+                            ? -mGestureNavRecentsTranslationY
+                            : 0);
+        }
     }
 
     /**
