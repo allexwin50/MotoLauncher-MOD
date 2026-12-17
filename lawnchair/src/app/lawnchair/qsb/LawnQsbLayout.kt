@@ -102,7 +102,7 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                             strokeWidth = prefs.hotseatQsbStrokeWidth.observeAsState().value,
                         )
 
-                        val onQsbClick = {
+                        val onQsbClick: () -> Unit = {
                             val launcher = context.launcher
                             launcher.lifecycleScope.launch {
                                 if (prefs2.matchHotseatQsbStyle.firstCached()) {
