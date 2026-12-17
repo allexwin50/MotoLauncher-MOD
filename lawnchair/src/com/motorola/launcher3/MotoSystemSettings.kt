@@ -316,13 +316,13 @@ object MotoSystemSettings {
     }
 
     @JvmStatic
-    fun getAppliedMotoIconPack(context: Context): String? {
-        val raw = getMotoSecureString(context, KEY_PREF_ICON_PACK)?.trim() ?: return null
+    fun getAppliedMotoIconPack(context: Context): String {
+        val raw = try {
+            Settings.Secure.getString(context.contentResolver, KEY_PREF_ICON_PACK)
+        } catch (_: Throwable) {
+            null
+        }?.trim().orEmpty()
         if (raw.isEmpty() || raw.equals(SYSTEM_ICON_PACK_VALUE, ignoreCase = true)) {
-            return ""
-        }
-        val systemPack = getMotoSystemIconPackName(context)
-        if (systemPack.isNotEmpty() && raw == systemPack) {
             return ""
         }
         return raw
@@ -481,16 +481,6 @@ object MotoSystemSettings {
         }
     }
 
-    private fun getMotoSystemIconPackName(context: Context): String {
-        return try {
-            val res = context.packageManager.getResourcesForApplication("com.motorola.launcherconfig")
-            val id = res.getIdentifier("system_icon_pack", "string", "com.motorola.launcherconfig")
-            if (id != 0) res.getString(id).trim() else ""
-        } catch (_: Throwable) {
-            ""
-        }
-    }
-
     private fun currentUserId(): Int {
         return try {
             val m = UserHandle::class.java.getMethod("myUserId")
@@ -536,41 +526,6 @@ object MotoSystemSettings {
             Settings.Secure.getInt(context.contentResolver, key, defaultValue)
         } catch (_: Throwable) {
             defaultValue
-        }
-    }
-
-    private fun getMotoSecureString(context: Context, key: String): String? {
-        try {
-            val clazz = Class.forName(MOTO_SETTINGS_SECURE_CLASS)
-            try {
-                val methodForUser = clazz.getMethod(
-                    "getStringForUser",
-                    ContentResolver::class.java,
-                    String::class.java,
-                    java.lang.Integer.TYPE,
-                )
-                val value = methodForUser.invoke(
-                    null,
-                    context.contentResolver,
-                    key,
-                    currentUserId(),
-                ) as? String
-                if (value != null) return value
-            } catch (_: Throwable) {
-            }
-            val method = clazz.getMethod(
-                "getString",
-                ContentResolver::class.java,
-                String::class.java,
-            )
-            val value = method.invoke(null, context.contentResolver, key) as? String
-            if (value != null) return value
-        } catch (_: Throwable) {
-        }
-        return try {
-            Settings.Secure.getString(context.contentResolver, key)
-        } catch (_: Throwable) {
-            null
         }
     }
 

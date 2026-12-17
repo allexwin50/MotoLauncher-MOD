@@ -85,7 +85,9 @@
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.OVERLAY_CHANGED" />
-                <data android:scheme="package" />
+                <data
+                    android:scheme="package"
+                    android:ssp="android" />
             </intent-filter>
         </receiver>
     </application>

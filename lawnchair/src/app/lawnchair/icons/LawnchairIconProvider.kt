@@ -349,9 +349,7 @@ class LawnchairIconProvider @Inject constructor(
 
         private val motoSettingsObserver = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
-                (themeManager as? LawnchairThemeManager)?.refreshThemeState()
-                updateSystemState()
-                MotoIconPackReceiver.syncFromMotoSettings(context, forceReloadEvenIfUnchanged = true)
+                MotoIconPackReceiver.syncFromMotoSettings(context)
             }
         }
 
@@ -377,11 +375,6 @@ class LawnchairIconProvider @Inject constructor(
                     false,
                     motoSettingsObserver,
                 )
-                context.contentResolver.registerContentObserver(
-                    Settings.Secure.getUriFor(MotoSystemSettings.KEY_THEME_OVERLAY_PACKAGES),
-                    false,
-                    motoSettingsObserver,
-                )
             } catch (_: Throwable) {
             }
             try {
@@ -395,6 +388,7 @@ class LawnchairIconProvider @Inject constructor(
                 )
                 val overlayFilter = IntentFilter(MotoIconPackReceiver.ACTION_OVERLAY_CHANGED).apply {
                     addDataScheme("package")
+                    addDataSchemeSpecificPart("android", 0)
                 }
                 ContextCompat.registerReceiver(
                     context,
@@ -407,7 +401,7 @@ class LawnchairIconProvider @Inject constructor(
             } catch (_: Throwable) {
             }
             val appliedMotoPack = MotoSystemSettings.getAppliedMotoIconPack(context)
-            if (appliedMotoPack != null && appliedMotoPack != iconPackPref.get()) {
+            if (appliedMotoPack != iconPackPref.get()) {
                 iconPackPref.set(appliedMotoPack)
             }
         }

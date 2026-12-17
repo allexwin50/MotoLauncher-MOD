@@ -34,6 +34,7 @@ import com.android.launcher3.views.ClipPathView
  */
 data class PathShapeDelegate(val iconShape: IconShape) : ShapeDelegate {
 
+    val shapeHash: String = iconShape.getHashString()
     private val basePath: Path = iconShape.getMaskPath()
     private val tmpPath = Path()
     private val tmpMatrix = Matrix()
