@@ -288,9 +288,6 @@ object MotoSystemSettings {
                 KEY_SEARCH_ALL_ENTRYPOINTS,
                 if (enabled) 1 else 0,
             )
-            if (enabled && isHideGesturePillEnabled(context)) {
-                putMotoSecureInt(context, KEY_HIDE_GESTURE_PILL, 0)
-            }
             true
         } catch (_: Throwable) {
             false
@@ -311,21 +308,6 @@ object MotoSystemSettings {
     @JvmStatic
     fun isThreeFingerSplitScreenEnabled(context: Context): Boolean {
         return getMotoSecureInt(context, KEY_THREE_FINGER_SPLIT_SCREEN, 1) != 1
-    }
-
-    @JvmStatic
-    fun setHideGesturePillEnabled(context: Context, hide: Boolean): Boolean {
-        return try {
-            if (hide) {
-                try {
-                    Settings.Secure.putInt(context.contentResolver, KEY_SEARCH_ALL_ENTRYPOINTS, 0)
-                } catch (_: Throwable) {
-                }
-            }
-            putMotoSecureInt(context, KEY_HIDE_GESTURE_PILL, if (hide) 1 else 0)
-        } catch (_: Throwable) {
-            false
-        }
     }
 
     @JvmStatic

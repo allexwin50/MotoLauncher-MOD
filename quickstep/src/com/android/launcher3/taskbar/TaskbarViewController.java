@@ -269,9 +269,11 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
         // Pinning popup feature availability depends on taskbar controllers, wait for the
         // controllers state initialization before evaluating the feature.
         mControllers.runAfterInit(mTaskbarView::updatePinningPopupEventHandlers);
-        mTaskbarView.getLayoutParams().height = mActivity.isPhoneMode()
+        int taskbarHeight = mActivity.isPhoneMode()
                 ? mActivity.getResources().getDimensionPixelSize(R.dimen.taskbar_phone_size)
                 : mActivity.getDeviceProfile().getTaskbarProfile().getHeight();
+        mTaskbarView.getLayoutParams().height =
+                mActivity.isGesturePillHidden() ? 0 : taskbarHeight;
 
         mTaskbarIconScaleForStash.updateValue(1f);
         float pinningValue =
@@ -1027,9 +1029,11 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
         setter.addOnFrameListener(anim -> mActivity.setTaskbarWindowSize(
                 anim.getAnimatedFraction() > 0 ? expandedHeight : collapsedHeight));
 
-        mTaskbarBottomMargin = isTransientTaskbar
-                ? mTransientTaskbarDp.getTaskbarProfile().getBottomMargin()
-                : mPersistentTaskbarDp.getTaskbarProfile().getBottomMargin();
+        mTaskbarBottomMargin = mActivity.isGesturePillHidden()
+                ? 0
+                : isTransientTaskbar
+                        ? mTransientTaskbarDp.getTaskbarProfile().getBottomMargin()
+                        : mPersistentTaskbarDp.getTaskbarProfile().getBottomMargin();
 
         int firstRecentTaskIndex = -1;
         int hotseatNavBarTranslationX = 0;

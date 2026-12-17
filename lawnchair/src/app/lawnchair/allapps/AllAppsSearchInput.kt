@@ -16,12 +16,9 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
-import android.view.ViewTreeObserver.OnGlobalFocusChangeListener
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +35,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.launcher
 import app.lawnchair.preferences.PreferenceManager
+import app.lawnchair.preferences.observeAsState
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.firstCached
@@ -49,9 +47,11 @@ import app.lawnchair.qsb.LawnQsbUi
 import app.lawnchair.qsb.QsbActions
 import app.lawnchair.qsb.QsbIconId
 import app.lawnchair.qsb.buildQsbStyle
+import app.lawnchair.qsb.getHotseatBackgroundColor
 import app.lawnchair.qsb.providers.Google
 import app.lawnchair.qsb.providers.PixelSearch
 import app.lawnchair.qsb.rememberAllAppsQsbState
+import app.lawnchair.qsb.rememberHotseatQsbState
 import app.lawnchair.search.LawnchairRecentSuggestionProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.theme.color.tokens.ColorTokens
@@ -141,32 +141,12 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
-                var isFocused by remember(input) { mutableStateOf(input.hasFocus()) }
-
-                // Yes, this is a bit hacky, but it's the only way to ensure that
-                // we can check if the input has focus in Compose without wrestling
-                // with multiple global variables or state changes
-                DisposableEffect(input) {
-                    val focusListener = OnGlobalFocusChangeListener { _, _ ->
-                        isFocused = input.hasFocus()
-                    }
-
-                    val observer = input.viewTreeObserver
-                    observer.addOnGlobalFocusChangeListener(focusListener)
-
-                    onDispose {
-                        if (observer.isAlive) {
-                            observer.removeOnGlobalFocusChangeListener(focusListener)
-                        }
-                    }
-                }
-
                 val searchProviderPref by prefs2.hotseatQsbProvider.asState()
                 val searchProvider = remember(searchProviderPref, context) {
                     getSearchProvider(context, searchProviderPref)
                 }
                 val themedQsb by prefs2.themedHotseatQsb.asState()
-                val shouldShowIcons by prefs2.matchHotseatQsbStyle.asState()
+                val matchDockSearch by prefs2.matchHotseatQsbStyle.asState()
 
                 val supportsLens = searchProvider == Google || searchProvider == PixelSearch
                 val voiceIntent = remember(searchProvider, context) {
@@ -176,34 +156,57 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     supportsLens && isLensAvailable(context, searchProvider)
                 }
 
-                val state = rememberAllAppsQsbState(
-                    searchProvider = searchProvider,
-                    themed = themedQsb,
-                    shouldShowIcons = shouldShowIcons,
-                    queryEmpty = queryEmpty,
-                    showMic = voiceIntent != null,
-                    showLens = showLens,
-                )
+                val state = if (matchDockSearch) {
+                    rememberHotseatQsbState(
+                        searchProvider = searchProvider,
+                        themed = themedQsb,
+                        showMic = voiceIntent != null,
+                        showLens = showLens,
+                    )
+                } else {
+                    rememberAllAppsQsbState(
+                        searchProvider = searchProvider,
+                        themed = themedQsb,
+                        shouldShowIcons = false,
+                        queryEmpty = queryEmpty,
+                        showMic = voiceIntent != null,
+                        showLens = showLens,
+                    )
+                }
 
-                val backgroundColor = if (supportBlur) {
+                val backgroundColor = if (matchDockSearch) {
+                    getHotseatBackgroundColor(context, themedQsb)
+                } else if (supportBlur) {
                     ColorTokens.SearchboxHighlightBlur.resolveColor(context)
                 } else {
                     ColorTokens.SearchboxHighlight.resolveColor(context)
                 }
-
-                val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
-                )
 
                 // Ignore other theme attributes to preserve existing behavior
                 val style = buildQsbStyle(
                     context = context,
                     themed = themedQsb,
                     backgroundColor = backgroundColor,
-                    backgroundAlpha = backgroundAlpha,
-                    cornerRadius = 1f,
-                    strokeColor = null,
-                    strokeWidth = 0f,
+                    backgroundAlpha = if (matchDockSearch) {
+                        prefs.hotseatQsbAlpha.observeAsState().value
+                    } else {
+                        100
+                    },
+                    cornerRadius = if (matchDockSearch) {
+                        prefs.hotseatQsbCornerRadius.observeAsState().value
+                    } else {
+                        1f
+                    },
+                    strokeColor = if (matchDockSearch) {
+                        prefs2.strokeColorStyle.asState().value.colorPreferenceEntry.lightColor.invoke(context)
+                    } else {
+                        null
+                    },
+                    strokeWidth = if (matchDockSearch) {
+                        prefs.hotseatQsbStrokeWidth.observeAsState().value
+                    } else {
+                        0f
+                    },
                 )
 
                 val actions = QsbActions(
@@ -214,18 +217,19 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                         input.requestFocus()
                         postShowKeyboard()
                     },
-                    onStartIconClick = if (shouldShowIcons) {
-                        {
-                            val launcher = context.launcher
-                            launcher.lifecycleScope.launch {
-                                searchProvider.launch(launcher)
-                            }
-                        }
-                    } else {
-                        null
-                    },
+                    onStartIconClick = null,
                     onEndIconClick = { id ->
                         when (id) {
+                            QsbIconId.AI_MODE -> {
+                                val launcher = context.launcher
+                                launcher.lifecycleScope.launch {
+                                    when (searchProvider) {
+                                        Google -> Google.launchAiMode(launcher)
+                                        else -> searchProvider.launch(launcher)
+                                    }
+                                }
+                            }
+
                             QsbIconId.MIC -> voiceIntent?.let { runCatching { context.startActivity(it) } }
 
                             QsbIconId.LENS -> {

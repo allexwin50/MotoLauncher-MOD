@@ -64,31 +64,16 @@ fun GesturePreferences(
             var searchViaHandle by remember {
                 mutableStateOf(MotoSystemSettings.isSearchViaHandleEnabled(context))
             }
-            var hideGesturePill by remember {
-                mutableStateOf(MotoSystemSettings.isHideGesturePillEnabled(context))
-            }
             PreferenceGroup(heading = stringResource(id = R.string.moto_navbar_category)) {
                 SwitchPreference(
                     checked = searchViaHandle,
                     onCheckedChange = { enabled ->
                         if (MotoSystemSettings.setSearchViaHandleEnabled(context, enabled)) {
                             searchViaHandle = enabled
-                            hideGesturePill = MotoSystemSettings.isHideGesturePillEnabled(context)
                         }
                     },
                     label = stringResource(id = R.string.moto_search_via_handle_label),
                     description = stringResource(id = R.string.moto_search_via_handle_description),
-                )
-                SwitchPreference(
-                    checked = hideGesturePill,
-                    onCheckedChange = { hide ->
-                        if (MotoSystemSettings.setHideGesturePillEnabled(context, hide)) {
-                            hideGesturePill = hide
-                            searchViaHandle = MotoSystemSettings.isSearchViaHandleEnabled(context)
-                        }
-                    },
-                    label = stringResource(id = R.string.moto_hide_gesture_pill_label),
-                    description = stringResource(id = R.string.moto_hide_gesture_pill_description),
                 )
             }
         }

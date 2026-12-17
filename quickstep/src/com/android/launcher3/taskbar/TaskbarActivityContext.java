@@ -189,6 +189,7 @@ import com.android.systemui.shared.system.QuickStepContract.SystemUiStateFlags;
 import com.android.systemui.unfold.updates.RotationChangeProvider;
 import com.android.systemui.unfold.util.ScopedUnfoldTransitionProgressProvider;
 import com.android.wm.shell.shared.desktopmode.DesktopTaskToFrontReason;
+import com.motorola.launcher3.MotoSystemSettings;
 
 import java.io.PrintWriter;
 import java.util.Collections;
@@ -243,6 +244,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private boolean mIsUserSetupComplete;
     private boolean mIsNavBarForceVisible;
     private boolean mIsNavBarKidsMode;
+    private final boolean mIsGesturePillHidden;
 
     private boolean mIsDestroyed = false;
     private boolean mAddedWindow = false;
@@ -503,6 +505,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                     .build();
         }
         mNavMode = getNavigationMode();
+        mIsGesturePillHidden = MotoSystemSettings.isHideGesturePillEnabled(this);
 
         SettingsCache settingsCache = SettingsCache.INSTANCE.get(this);
         mIsUserSetupComplete = settingsCache.getValue(
@@ -830,6 +833,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     public boolean isGestureNav() {
         return mNavMode == NavigationMode.NO_BUTTON;
+    }
+
+    public boolean isGesturePillHidden() {
+        return mIsGesturePillHidden;
     }
 
     public boolean imeDrawsImeNavBar() {

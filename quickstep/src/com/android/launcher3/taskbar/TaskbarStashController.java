@@ -320,8 +320,10 @@ public class TaskbarStashController implements TaskbarControllers.LoggableTaskba
         if (mActivity.isPhoneMode()) {
             mUnstashedHeight = mActivity.getResources().getDimensionPixelSize(
                     R.dimen.taskbar_phone_size);
-            mStashedHeight = mActivity.getResources().getDimensionPixelSize(
-                    R.dimen.taskbar_stashed_size);
+            mStashedHeight = mActivity.isGesturePillHidden()
+                    ? 0
+                    : mActivity.getResources().getDimensionPixelSize(
+                            R.dimen.taskbar_stashed_size);
         } else {
             mUnstashedHeight = mActivity.getDeviceProfile().getTaskbarProfile().getHeight();
             mStashedHeight = mActivity
@@ -517,9 +519,11 @@ public class TaskbarStashController implements TaskbarControllers.LoggableTaskba
         return mIsStashed
                 ? mStashedHeight
                 : (mUnstashedHeight
-                        + mActivity.getDeviceProfile()
-                        .getTaskbarProfile()
-                        .getBottomMargin()
+                        + (mActivity.isGesturePillHidden()
+                                ? 0
+                                : mActivity.getDeviceProfile()
+                                        .getTaskbarProfile()
+                                        .getBottomMargin())
                 );
     }
 
