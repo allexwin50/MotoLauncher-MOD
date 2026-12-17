@@ -41,7 +41,8 @@ import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.firstCached
-import app.lawnchair.qsb.LawnQsbLayout.Companion.getLensIntent
+import app.lawnchair.qsb.LawnQsbLayout.Companion.isLensAvailable
+import app.lawnchair.qsb.LawnQsbLayout.Companion.launchLensFallback
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getSearchProvider
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getVoiceIntent
 import app.lawnchair.qsb.LawnQsbUi
@@ -171,8 +172,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 val voiceIntent = remember(searchProvider, context) {
                     getVoiceIntent(searchProvider, context)
                 }
-                val lensIntent = remember(supportsLens, context) {
-                    if (supportsLens) getLensIntent(context) else null
+                val showLens = remember(supportsLens, searchProvider, context) {
+                    supportsLens && isLensAvailable(context, searchProvider)
                 }
 
                 val state = rememberAllAppsQsbState(
@@ -181,7 +182,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     shouldShowIcons = shouldShowIcons,
                     queryEmpty = queryEmpty,
                     showMic = voiceIntent != null,
-                    showLens = lensIntent != null,
+                    showLens = showLens,
                 )
 
                 val backgroundColor = if (supportBlur) {
@@ -225,9 +226,17 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     },
                     onEndIconClick = { id ->
                         when (id) {
-                            QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
+                            QsbIconId.MIC -> voiceIntent?.let { runCatching { context.startActivity(it) } }
 
-                            QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
+                            QsbIconId.LENS -> {
+                                val launcher = context.launcher
+                                launcher.lifecycleScope.launch {
+                                    when (searchProvider) {
+                                        Google -> Google.launchLens(launcher)
+                                        else -> launchLensFallback(launcher)
+                                    }
+                                }
+                            }
 
                             QsbIconId.CLEAR -> {
                                 input.reset()

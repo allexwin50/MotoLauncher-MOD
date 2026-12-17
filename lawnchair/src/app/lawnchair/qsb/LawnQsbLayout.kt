@@ -1,5 +1,6 @@
 package app.lawnchair.qsb
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
@@ -36,6 +37,7 @@ import app.lawnchair.util.repeatOnAttached
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.R
+import com.android.launcher3.qsb.QsbContainerView
 import com.android.launcher3.logging.StatsLogManager
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.OptionsPopupView
@@ -80,15 +82,15 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                         val voiceIntent = remember(searchProvider, context) {
                             getVoiceIntent(searchProvider, context)
                         }
-                        val lensIntent = remember(supportsLens, context) {
-                            if (supportsLens) getLensIntent(context) else null
+                        val showLens = remember(supportsLens, searchProvider, context) {
+                            supportsLens && isLensAvailable(context, searchProvider)
                         }
 
                         val state = rememberHotseatQsbState(
                             searchProvider = searchProvider,
                             themed = themed,
                             showMic = voiceIntent != null,
-                            showLens = lensIntent != null,
+                            showLens = showLens,
                         )
 
                         val style = buildQsbStyle(
@@ -135,7 +137,15 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                                     QsbIconId.SEARCH -> onQsbClick()
                                     QsbIconId.AI_MODE -> onAiModeClick()
                                     QsbIconId.MIC -> voiceIntent?.let { runCatching { context.startActivity(it) } }
-                                    QsbIconId.LENS -> lensIntent?.let { runCatching { context.startActivity(it) } }
+                                    QsbIconId.LENS -> {
+                                        val launcher = context.launcher
+                                        launcher.lifecycleScope.launch {
+                                            when (searchProvider) {
+                                                Google -> Google.launchLens(launcher)
+                                                else -> launchLensFallback(launcher)
+                                            }
+                                        }
+                                    }
                                     else -> Unit
                                 }
                             },
@@ -247,22 +257,77 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
             }
         }
 
-        fun getLensIntent(context: Context): Intent? {
-            val lensUri = Uri.parse("googleapp://lens")
-                .buildUpon()
-                .appendQueryParameter("lens_intent_type", "31")
-                .appendQueryParameter(
-                    "ActivityLaunchTimestampNanos",
-                    SystemClock.elapsedRealtimeNanos().toString(),
-                )
-                .build()
-            val lensIntent = Intent(Intent.ACTION_VIEW, lensUri)
-                .addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED,
-                )
-            if (context.packageManager.resolveActivity(lensIntent, 0) == null) return null
+        private const val LENS_PACKAGE = "com.google.ar.lens"
+        private const val LENS_ACTIVITY = "com.google.vr.apps.ornament.app.lens.LensLauncherActivity"
+        private const val GOOGLE_LENS_ACTIVITY = "com.google.android.apps.search.lens.LensActivity"
+        private const val GOOGLE_LENS_MAIN_ACTIVITY = "com.google.android.apps.lens.MainActivity"
 
-            return lensIntent
+        fun isLensAvailable(context: Context, provider: QsbSearchProvider): Boolean {
+            if (provider != Google && provider != PixelSearch) return false
+            if (getLensCandidateIntents(context).isNotEmpty()) return true
+            return provider == Google &&
+                QsbContainerView.getSearchWidgetProviderInfo(context, Google.packageName) != null
+        }
+
+        fun getLensIntent(context: Context): Intent? =
+            getLensCandidateIntents(context).firstOrNull()
+
+        fun launchLensFallback(context: Context): Boolean {
+            for (intent in getLensCandidateIntents(context)) {
+                val started = runCatching { context.startActivity(intent) }.isSuccess
+                if (started) return true
+            }
+            return false
+        }
+
+        fun getLensCandidateIntents(context: Context): List<Intent> {
+            val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+            val rawCandidates = buildList {
+                add(
+                    Intent.makeMainActivity(ComponentName(LENS_PACKAGE, LENS_ACTIVITY))
+                        .addFlags(flags),
+                )
+                context.packageManager.getLaunchIntentForPackage(LENS_PACKAGE)
+                    ?.addFlags(flags)
+                    ?.let(::add)
+                add(
+                    Intent(Intent.ACTION_VIEW)
+                        .setComponent(ComponentName(Google.packageName, GOOGLE_LENS_ACTIVITY))
+                        .addFlags(flags),
+                )
+                add(
+                    Intent(Intent.ACTION_VIEW)
+                        .setComponent(ComponentName(Google.packageName, GOOGLE_LENS_MAIN_ACTIVITY))
+                        .addFlags(flags),
+                )
+                add(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
+                        .setPackage(Google.packageName)
+                        .addFlags(flags),
+                )
+                add(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://lens.google.com/"))
+                        .setPackage(Google.packageName)
+                        .addFlags(flags),
+                )
+                val legacyLensUri = Uri.parse("googleapp://lens")
+                    .buildUpon()
+                    .appendQueryParameter("lens_intent_type", "31")
+                    .appendQueryParameter(
+                        "ActivityLaunchTimestampNanos",
+                        SystemClock.elapsedRealtimeNanos().toString(),
+                    )
+                    .build()
+                add(
+                    Intent(Intent.ACTION_VIEW, legacyLensUri)
+                        .setPackage(Google.packageName)
+                        .addFlags(flags),
+                )
+            }
+            return rawCandidates.filter { intent ->
+                val resolved = context.packageManager.resolveActivity(intent, 0)
+                resolved?.activityInfo?.exported == true
+            }
         }
 
         fun getSearchProvider(

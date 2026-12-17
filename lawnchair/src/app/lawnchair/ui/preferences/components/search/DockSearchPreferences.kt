@@ -183,8 +183,8 @@ private fun DockSearchBarPreview(
     val voiceIntent = remember(searchProvider, context) {
         LawnQsbLayout.getVoiceIntent(searchProvider, context)
     }
-    val lensIntent = remember(supportsLens, context) {
-        if (supportsLens) LawnQsbLayout.getLensIntent(context) else null
+    val showLens = remember(supportsLens, searchProvider, context) {
+        supportsLens && LawnQsbLayout.isLensAvailable(context, searchProvider)
     }
 
     PreferenceGroup(
@@ -204,7 +204,7 @@ private fun DockSearchBarPreview(
                     searchProvider,
                     themed,
                     showMic = voiceIntent != null,
-                    showLens = lensIntent != null,
+                    showLens = showLens,
                 ),
                 style = buildQsbStyle(
                     context = context,

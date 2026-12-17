@@ -9,6 +9,7 @@ import android.net.Uri
 import android.view.View
 import androidx.core.view.descendants
 import app.lawnchair.HeadlessWidgetsManager
+import app.lawnchair.qsb.LawnQsbLayout
 import app.lawnchair.qsb.ThemingMethod
 import app.lawnchair.resolveIntent
 import app.lawnchair.util.pendingIntent
@@ -37,6 +38,11 @@ data object Google : QsbSearchProvider(
         RegexOption.IGNORE_CASE,
     )
 
+    private val lensDescriptionRegex = Regex(
+        """\b(lens|camera|c[aâ]mera|visual)\b|google\s*lens""",
+        RegexOption.IGNORE_CASE,
+    )
+
     override fun handleCreateVoiceIntent(): Intent =
         Intent(Intent.ACTION_VOICE_ASSIST)
             .addFlags(INTENT_FLAGS)
@@ -52,6 +58,21 @@ data object Google : QsbSearchProvider(
             }
         }
         super.launch(launcher, forceWebsite)
+    }
+
+    suspend fun launchLens(launcher: Launcher) {
+        val lensPendingIntent = withTimeoutOrNull(250L) {
+            getLensIntent(launcher).firstOrNull()
+        }
+        if (lensPendingIntent != null && launchPendingIntent(launcher, lensPendingIntent)) {
+            return
+        }
+
+        if (LawnQsbLayout.launchLensFallback(launcher)) {
+            return
+        }
+
+        launch(launcher, forceWebsite = false)
     }
 
     suspend fun launchAiMode(launcher: Launcher) {
@@ -108,6 +129,13 @@ data object Google : QsbSearchProvider(
             .map(::findSearchIntent)
     }
 
+    fun getLensIntent(context: Context): Flow<PendingIntent?> {
+        val info = QsbContainerView.getSearchWidgetProviderInfo(context, Google.packageName) ?: return flowOf(null)
+        val headlessWidgetsManager = HeadlessWidgetsManager.INSTANCE.get(context)
+        return headlessWidgetsManager.subscribeUpdates(info, "hotseatWidgetId")
+            .map(::findLensIntent)
+    }
+
     fun getAiModeIntent(context: Context): Flow<PendingIntent?> {
         val info = QsbContainerView.getSearchWidgetProviderInfo(context, Google.packageName) ?: return flowOf(null)
         val headlessWidgetsManager = HeadlessWidgetsManager.INSTANCE.get(context)
@@ -127,7 +155,7 @@ data object Google : QsbSearchProvider(
             ?.pendingIntent
     }
 
-    private fun findAiModeIntent(view: AppWidgetHostView): PendingIntent? {
+    private fun findIconCandidates(view: AppWidgetHostView): List<View> {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
@@ -136,17 +164,61 @@ data object Google : QsbSearchProvider(
         val clickableDescendants = view.descendants
             .filter { it.pendingIntent != null && it.visibility == View.VISIBLE }
             .toList()
-        if (clickableDescendants.isEmpty()) return null
+        if (clickableDescendants.isEmpty()) return emptyList()
 
         val maxArea = clickableDescendants.maxOf { it.measuredWidth * it.measuredHeight }
-        val iconCandidates = clickableDescendants.filter {
-            val area = it.measuredWidth * it.measuredHeight
-            area > 0 && area < maxArea && it.measuredWidth < view.measuredWidth * 0.45f
-        }
+        return clickableDescendants
+            .filter {
+                val area = it.measuredWidth * it.measuredHeight
+                area > 0 && area < maxArea && it.measuredWidth < view.measuredWidth * 0.45f
+            }
+            .sortedBy { it.left + it.measuredWidth / 2 }
+            .distinctBy { (it.left + it.measuredWidth / 2) / 20 }
+    }
+
+    private fun View.effectiveDescription(): String? {
+        val own = contentDescription?.toString()?.takeIf { it.isNotBlank() }
+        if (own != null) return own
+        return descendants
+            .mapNotNull { it.contentDescription?.toString()?.takeIf(String::isNotBlank) }
+            .firstOrNull()
+    }
+
+    private fun isVoiceDescription(desc: String): Boolean =
+        desc.contains("mic", ignoreCase = true) ||
+            desc.contains("voice", ignoreCase = true) ||
+            desc.contains("voz", ignoreCase = true)
+
+    private fun findLensIntent(view: AppWidgetHostView): PendingIntent? {
+        val iconCandidates = findIconCandidates(view)
+        if (iconCandidates.isEmpty()) return null
 
         iconCandidates
             .firstOrNull { candidate ->
-                val desc = candidate.contentDescription?.toString()
+                val desc = candidate.effectiveDescription()
+                desc != null && lensDescriptionRegex.containsMatchIn(desc)
+            }
+            ?.pendingIntent
+            ?.let { return it }
+
+        if (iconCandidates.size >= 2) {
+            val second = iconCandidates[1]
+            val desc = second.effectiveDescription().orEmpty()
+            val isMicOrAi = isVoiceDescription(desc) || aiModeDescriptionRegex.containsMatchIn(desc)
+            if (!isMicOrAi) {
+                return second.pendingIntent
+            }
+        }
+        return null
+    }
+
+    private fun findAiModeIntent(view: AppWidgetHostView): PendingIntent? {
+        val iconCandidates = findIconCandidates(view)
+        if (iconCandidates.isEmpty()) return null
+
+        iconCandidates
+            .firstOrNull { candidate ->
+                val desc = candidate.effectiveDescription()
                 desc != null && aiModeDescriptionRegex.containsMatchIn(desc)
             }
             ?.pendingIntent
@@ -154,11 +226,9 @@ data object Google : QsbSearchProvider(
 
         if (iconCandidates.size >= 3) {
             val rightmost = iconCandidates.maxByOrNull { it.left + it.measuredWidth / 2 }
-            val desc = rightmost?.contentDescription?.toString().orEmpty()
-            val isMicOrLens = desc.contains("mic", ignoreCase = true) ||
-                desc.contains("voice", ignoreCase = true) ||
-                desc.contains("voz", ignoreCase = true) ||
-                desc.contains("lens", ignoreCase = true)
+            val desc = rightmost?.effectiveDescription().orEmpty()
+            val isMicOrLens = isVoiceDescription(desc) ||
+                lensDescriptionRegex.containsMatchIn(desc)
             if (!isMicOrLens) {
                 return rightmost?.pendingIntent
             }
