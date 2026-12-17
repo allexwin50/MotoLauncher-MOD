@@ -786,6 +786,8 @@ Essa nova versão é atualização Major e pode ser menos estável\".</string>
     <string name="allapps_use_web_suggestion_icon_label">Mostrar o ícone do provedor de sugestão da web na barra de pesquisa</string>
     <string name="allapps_match_qsb_style_label">Combinar ações da dock search bar</string>
     <string name="allapps_match_qsb_style_description">Tocar na dock faz com que a pesquisa da gaveta de apps seja aberta</string>
+    <string name="app_drawer_search_bar_at_bottom">Posicionar a barra de pesquisa embaixo</string>
+    <string name="app_drawer_search_bar_at_bottom_description">Mostrar a barra de pesquisa abaixo da lista de aplicativos</string>
     <string name="app_search_algorithm">Algoritmo de pesquisa</string>
     <string name="search_algorithm_app_search">Pesquisa de aplicativos</string>
     <string name="search_algorithm_global_search_on_device">Pesquisa global (no dispositivo)</string>

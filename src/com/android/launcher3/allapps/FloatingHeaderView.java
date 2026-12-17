@@ -32,7 +32,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.android.launcher3.Flags;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.R;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView.AdapterHolder;
@@ -296,7 +295,10 @@ public class FloatingHeaderView extends LinearLayout implements
     private void updateExpectedHeight() {
         updateFloatingRowsHeight();
         mMaxTranslation = 0;
-        boolean shouldAddSearchBarHeight = mSearchBarOffset > 0 && !Flags.floatingSearchBar();
+        boolean searchBarIsFloating =
+                getParent() instanceof ActivityAllAppsContainerView<?> parent
+                        && parent.isSearchBarFloating();
+        boolean shouldAddSearchBarHeight = mSearchBarOffset > 0 && !searchBarIsFloating;
         if (shouldAddSearchBarHeight) {
             mMaxTranslation += mSearchBarOffset;
         }

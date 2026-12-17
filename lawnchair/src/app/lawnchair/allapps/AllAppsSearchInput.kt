@@ -1,6 +1,5 @@
 package app.lawnchair.allapps
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -16,11 +15,9 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
-import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,7 +28,6 @@ import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.launcher
 import app.lawnchair.preferences.PreferenceManager
@@ -63,7 +59,6 @@ import com.android.launcher3.Insettable
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
-import com.android.launcher3.Utilities
 import com.android.launcher3.allapps.ActivityAllAppsContainerView
 import com.android.launcher3.allapps.AllAppsStore
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem
@@ -71,7 +66,6 @@ import com.android.launcher3.allapps.SearchUiManager
 import com.android.launcher3.allapps.search.AllAppsSearchBarController
 import com.android.launcher3.search.SearchCallback
 import com.android.launcher3.util.Themes
-import com.android.systemui.shared.system.BlurUtils
 import java.util.Locale
 import kotlin.math.max
 import kotlinx.coroutines.launch
@@ -108,29 +102,19 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private var canShowHint = false
     private var queryEmpty by mutableStateOf(true)
 
-    private var bgAlphaState by mutableFloatStateOf(1f)
-    private val supportBlur = BlurUtils.supportsBlursOnWindows()
-    private val bgAlphaAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 300
-        interpolator = DecelerateInterpolator()
-    }
     private var bgVisible = true
-    private var bgAlpha = 1f
     private val suggestionsRecent = SearchRecentSuggestions(launcher, LawnchairRecentSuggestionProvider.AUTHORITY, LawnchairRecentSuggestionProvider.MODE)
     private val prefs = PreferenceManager.getInstance(launcher)
     private val prefs2 = PreferenceManager2.getInstance(launcher)
 
     private var initialPaddingLeft: Int = 0
     private var initialPaddingRight: Int = 0
-    private var paddingAnimator: ValueAnimator? = null
     private var hideSearchBar = false
 
     override fun onFinishInflate() {
         super.onFinishInflate()
 
         setupPadding()
-        bgAlphaAnimator.addUpdateListener { updateBgAlpha() }
-
         hint = ViewCompat.requireViewById(this, R.id.hint)
 
         input = ViewCompat.requireViewById(this, R.id.input)
@@ -176,8 +160,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
                 val backgroundColor = if (matchDockSearch) {
                     getHotseatBackgroundColor(context, themedQsb)
-                } else if (supportBlur) {
-                    ColorTokens.SearchboxHighlightBlur.resolveColor(context)
                 } else {
                     ColorTokens.SearchboxHighlight.resolveColor(context)
                 }
@@ -306,18 +288,20 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 }
 
                 setBackgroundVisibility(false, 0f)
-                animateHintVisibility(true)
-                animatePadding(initialPaddingLeft / 2, initialPaddingRight / 2)
+                hint.isVisible = true
+                hint.alpha = 1f
+                setPadding(initialPaddingLeft / 2, paddingTop, initialPaddingRight / 2, paddingBottom)
             } else {
                 setBackgroundVisibility(true, 1f)
-                animateHintVisibility(false)
+                hint.isVisible = false
+                hint.alpha = 1f
                 if (prefs.searchResulRecentSuggestion.get()) {
                     val query = editText.text.toString()
                     suggestionsRecent.saveRecentQuery(query, null)
                 }
 
                 if (input.text.isNullOrEmpty()) {
-                    animatePadding(initialPaddingLeft, initialPaddingRight)
+                    setPadding(initialPaddingLeft, paddingTop, initialPaddingRight, paddingBottom)
                 }
                 focusedResultTitle = ""
                 input.setHint("")
@@ -346,7 +330,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
                 val isEmpty = it.isNullOrEmpty()
                 if (isEmpty && !input.hasFocus()) {
-                    animatePadding(initialPaddingLeft, initialPaddingRight)
+                    setPadding(initialPaddingLeft, paddingTop, initialPaddingRight, paddingBottom)
                 }
                 queryEmpty = isEmpty
             },
@@ -366,47 +350,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             initialPaddingLeft = padding
             initialPaddingRight = padding
             // Keep the narrower padding of an active search (see the focus and text listeners)
-            paddingAnimator?.cancel()
             val isSearchActive = ::input.isInitialized && (input.hasFocus() || !input.text.isNullOrEmpty())
             val currentPadding = if (isSearchActive) padding / 2 else padding
             setPadding(currentPadding, paddingTop, currentPadding, paddingBottom)
-        }
-    }
-
-    private fun animateHintVisibility(visible: Boolean) {
-        val targetAlpha = if (visible) 1f else 0f
-        val duration = if (visible) 300L else 200L
-
-        if (visible) {
-            hint.alpha = 0f
-            hint.isVisible = true
-        }
-
-        hint.animate()
-            .alpha(targetAlpha)
-            .setDuration(duration)
-            .setInterpolator(FastOutSlowInInterpolator())
-            .withEndAction {
-                if (!visible) hint.isVisible = false
-            }
-            .start()
-    }
-
-    private fun animatePadding(newPaddingLeft: Int, newPaddingRight: Int) {
-        val currentPaddingLeft = paddingLeft
-        val currentPaddingRight = paddingRight
-
-        paddingAnimator?.cancel()
-        paddingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 300
-            interpolator = FastOutSlowInInterpolator()
-            addUpdateListener { animation ->
-                val fraction = animation.animatedFraction
-                val leftPadding = currentPaddingLeft + (newPaddingLeft - currentPaddingLeft) * fraction
-                val rightPadding = currentPaddingRight + (newPaddingRight - currentPaddingRight) * fraction
-                setPadding(leftPadding.toInt(), paddingTop, rightPadding.toInt(), paddingBottom)
-            }
-            start()
         }
     }
 
@@ -562,28 +508,11 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     override fun getEditText() = input
 
     override fun setBackgroundVisibility(visible: Boolean, maxAlpha: Float) {
-        if (bgVisible != visible) {
-            bgVisible = visible
-            bgAlpha = maxAlpha
-            if (visible) {
-                bgAlphaAnimator.start()
-            } else {
-                bgAlphaAnimator.reverse()
-            }
-        } else if (bgAlpha != maxAlpha && !bgAlphaAnimator.isRunning && visible) {
-            bgAlpha = maxAlpha
-            bgAlphaAnimator.setCurrentFraction(maxAlpha)
-            updateBgAlpha()
-        }
+        bgVisible = visible
     }
 
     override fun getBackgroundVisibility(): Boolean {
         return bgVisible
-    }
-
-    private fun updateBgAlpha() {
-        val fraction = bgAlphaAnimator.animatedFraction
-        bgAlphaState = Utilities.mapRange(fraction, 0f, bgAlpha)
     }
 
     override fun onDeviceProfileChanged(dp: DeviceProfile) {

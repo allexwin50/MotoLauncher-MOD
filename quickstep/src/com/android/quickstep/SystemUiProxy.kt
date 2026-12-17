@@ -922,6 +922,21 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         splitSelectListener = null
     }
 
+    fun startTask(taskId: Int, @StagePosition position: Int, options: Bundle?): Boolean {
+        val splitScreen = splitScreen
+        if (splitScreen == null) {
+            Log.w(TAG, "Failed to start task in split screen: proxy unavailable")
+            return false
+        }
+        return try {
+            splitScreen.startTask(taskId, position, options)
+            true
+        } catch (e: RemoteException) {
+            Log.w(TAG, "Failed to start task in split screen", e)
+            false
+        }
+    }
+
     /** Start multiple tasks in split-screen simultaneously. */
     fun startTasks(
         taskId1: Int,

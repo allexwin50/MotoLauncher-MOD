@@ -62,6 +62,11 @@ fun DrawerSearchPreference(
                 description = stringResource(R.string.allapps_match_qsb_style_description),
                 adapter = prefs2.matchHotseatQsbStyle.getAdapter(),
             )
+            SwitchPreference(
+                label = stringResource(R.string.app_drawer_search_bar_at_bottom),
+                description = stringResource(R.string.app_drawer_search_bar_at_bottom_description),
+                adapter = prefs2.showAppDrawerSearchBarAtBottom.getAdapter(),
+            )
         }
 
         val searchAlgorithm = preferenceManager2().searchAlgorithm.getAdapter().state.value

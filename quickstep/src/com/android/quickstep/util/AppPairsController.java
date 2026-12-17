@@ -39,6 +39,7 @@ import android.content.Intent;
 import android.content.pm.LauncherApps;
 import android.util.Log;
 import android.util.Pair;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -48,6 +49,7 @@ import com.android.app.displaylib.PerDisplayRepository;
 import com.android.internal.jank.Cuj;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherAppState;
+import com.android.launcher3.R;
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
 import com.android.launcher3.allapps.AllAppsStore;
 import com.android.launcher3.apppairs.AppPairIcon;
@@ -128,6 +130,9 @@ public class AppPairsController {
             // Can ignore as the activity is already destroyed
             return false;
         }
+        if (taskView.getTaskContainers().size() != 2) {
+            return false;
+        }
 
         // Disallow saving app pairs if:
         // - app pairs feature is not enabled
@@ -182,7 +187,19 @@ public class AppPairsController {
      * well on trampoline apps).
      */
     public void saveAppPair(GroupedTaskView gtv) {
+        ActivityContext saveContext = mContext;
+        if (saveContext == null) {
+            Log.w(TAG, "Cannot save app pair: activity context is unavailable");
+            return;
+        }
         InteractionJankMonitorWrapper.begin(gtv, Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
+
+        if (gtv.getTaskContainers().size() != 2) {
+            Log.w(TAG, "Cannot save app pair: expected two running tasks");
+            InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
+            showSaveFailureToast(saveContext.asContext());
+            return;
+        }
 
         @PersistentSnapPosition int snapPosition = gtv.getSnapPosition();
         if (snapPosition == SNAP_TO_NONE) {
@@ -193,6 +210,8 @@ public class AppPairsController {
             // If we received an illegal snap position, log an error and do not create the app pair
             Log.wtf(TAG, "Tried to save an app pair with illegal snapPosition "
                     + snapPosition);
+            InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
+            showSaveFailureToast(saveContext.asContext());
             return;
         }
 
@@ -212,6 +231,8 @@ public class AppPairsController {
             }
             error.append(")");
             Log.w(TAG, error.toString());
+            InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
+            showSaveFailureToast(saveContext.asContext());
             return;
         }
 
@@ -220,7 +241,7 @@ public class AppPairsController {
         }
         AppPairInfo newAppPair = new AppPairInfo(apps);
 
-        IconCache iconCache = LauncherAppState.getInstance(mContext.asContext()).getIconCache();
+        IconCache iconCache = LauncherAppState.getInstance(saveContext.asContext()).getIconCache();
         MODEL_EXECUTOR.execute(() -> {
             newAppPair.getAppContents().forEach(member -> {
                 member.title = "";
@@ -232,25 +253,34 @@ public class AppPairsController {
                 LauncherAccessibilityDelegate delegate = launcher == null
                         ? null : launcher.getAccessibilityDelegate();
                 if (delegate == null) {
+                    Log.w(TAG, "Cannot save app pair: launcher accessibility delegate unavailable");
+                    InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
+                    showSaveFailureToast(saveContext.asContext());
                     return;
                 }
                 if (RecentsWindowFlags.enableLauncherOverviewInWindow) {
                     PerDisplayRepository<RecentsWindowManager> recentsWindowManagerRepository =
-                            RecentsWindowManager.REPOSITORY_INSTANCE.get(mContext.asContext());
+                            RecentsWindowManager.REPOSITORY_INSTANCE.get(saveContext.asContext());
                     recentsWindowManagerRepository.get(gtv.getDisplayId())
                             .getStateManager().moveToRestState();
                 }
                 delegate.addToWorkspace(newAppPair, true, (success) -> {
                     if (success) {
                         InteractionJankMonitorWrapper.end(Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
+                        mStatsLogManager.logger().withItemInfo(newAppPair)
+                                .log(StatsLogManager.LauncherEvent.LAUNCHER_APP_PAIR_SAVE);
                     } else {
                         InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
+                        Log.w(TAG, "Could not add app pair to the workspace");
+                        showSaveFailureToast(launcher);
                     }
                 });
-                mStatsLogManager.logger().withItemInfo(newAppPair)
-                        .log(StatsLogManager.LauncherEvent.LAUNCHER_APP_PAIR_SAVE);
             });
         });
+    }
+
+    private void showSaveFailureToast(Context context) {
+        Toast.makeText(context, R.string.app_pair_not_available, Toast.LENGTH_SHORT).show();
     }
 
     /**

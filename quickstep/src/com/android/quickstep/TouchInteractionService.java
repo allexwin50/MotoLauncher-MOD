@@ -34,6 +34,8 @@ import static com.android.launcher3.util.DisplayController.CHANGE_NIGHT_MODE;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 import static com.android.launcher3.util.OnboardingPrefs.HOME_BOUNCE_SEEN;
+import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_POSITION_BOTTOM_OR_RIGHT;
+import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_POSITION_TOP_OR_LEFT;
 import static com.android.launcher3.util.window.WindowManagerProxy.MIN_TABLET_WIDTH;
 import static com.android.quickstep.GestureState.DEFAULT_STATE;
 import static com.android.quickstep.GestureState.TrackpadGestureType.getTrackpadGestureType;
@@ -45,6 +47,7 @@ import static com.android.quickstep.fallback.window.RecentsWindowFlags.enableOve
 import static com.android.systemui.shared.system.ActivityManagerWrapper.CLOSE_SYSTEM_WINDOWS_REASON_RECENTS;
 
 import android.app.ActivityManager;
+import android.app.ActivityOptions;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -1423,13 +1426,29 @@ public class TouchInteractionService extends Service {
     }
 
     private void enterStageSplitFromRunningApp(int displayId, boolean leftOrTop) {
-        BaseContainerInterface<?, ?> containerInterface =
-                mOverviewComponentObserver.getContainerInterface(displayId);
-        if (containerInterface != null) {
-            RecentsViewContainer container = containerInterface.getCreatedContainer();
-            if (container != null) {
-                container.enterStageSplitFromRunningApp(leftOrTop, displayId);
-            }
+        TopTaskTracker topTaskTracker = TopTaskTracker.INSTANCE.get(this);
+        if (topTaskTracker.getRunningSplitTaskIds().length == 2) {
+            return;
+        }
+
+        TopTaskTracker.CachedTaskInfo taskInfo =
+                topTaskTracker.getCachedTopTask(false, displayId);
+        int taskId = taskInfo.getTaskId();
+        if (taskId < 0 || taskInfo.isHomeTask()) {
+            Log.w(TAG, "Cannot enter split screen: no eligible running task on display "
+                    + displayId);
+            return;
+        }
+
+        int position = leftOrTop
+                ? STAGE_POSITION_TOP_OR_LEFT
+                : STAGE_POSITION_BOTTOM_OR_RIGHT;
+        boolean started = SystemUiProxy.INSTANCE.get(this).startTask(
+                taskId,
+                position,
+                ActivityOptions.makeBasic().toBundle());
+        if (!started) {
+            Log.w(TAG, "Cannot enter split screen for running task " + taskId);
         }
     }
 
