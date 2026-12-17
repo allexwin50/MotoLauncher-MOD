@@ -35,14 +35,13 @@ class MotoIconPackReceiver : BroadcastReceiver() {
         ) {
             try {
                 val appContext = context.applicationContext
-                IconPackProvider.INSTANCE.get(appContext).clearCache()
                 val motoPack = MotoSystemSettings.getAppliedMotoIconPack(appContext)
                 val pref = PreferenceManager.getInstance(appContext).iconPackPackage
                 val changed = motoPack != null && pref.get() != motoPack
                 if (motoPack != null && changed) {
+                    IconPackProvider.INSTANCE.get(appContext).clearCache()
                     pref.set(motoPack)
-                }
-                if (forceReloadEvenIfUnchanged || changed) {
+                } else if (forceReloadEvenIfUnchanged) {
                     reloadAllIcons(appContext)
                 }
             } catch (t: Throwable) {

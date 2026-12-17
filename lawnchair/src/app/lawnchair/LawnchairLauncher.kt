@@ -89,6 +89,7 @@ import com.android.launcher3.widget.RoundedCornerEnforcement
 import com.android.systemui.plugins.shared.LauncherOverlayManager
 import com.android.systemui.shared.system.QuickStepContract
 import com.kieronquinn.app.smartspacer.sdk.client.SmartspacerClient
+import com.motorola.launcher3.MotoIconPackReceiver
 import com.patrykmichalik.opto.core.onEach
 import dev.kdrag0n.monet.theme.ColorScheme
 import java.util.stream.Stream
@@ -478,6 +479,8 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onResume() {
         super.onResume()
+        MotoIconPackReceiver.syncFromMotoSettings(this)
+        (ThemeManager.INSTANCE.get(this) as? LawnchairThemeManager)?.refreshThemeState()
         restartIfPending()
         refreshPredictionContainersFromModel()
 

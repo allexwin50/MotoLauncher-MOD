@@ -46,6 +46,9 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.notificationDotsEnabled
 import app.lawnchair.ui.preferences.components.notificationServiceEnabled
 import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsState
+import app.lawnchair.ui.preferences.navigation.GeneralAdvancedIcons
+import app.lawnchair.ui.preferences.navigation.GeneralIconPack
+import app.lawnchair.ui.preferences.navigation.GeneralIconShape
 import app.lawnchair.ui.preferences.navigation.GeneralThemedIcons
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
@@ -82,9 +85,21 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
             heading = stringResource(id = R.string.icons),
         ) {
             NavigationActionPreference(
+                label = stringResource(id = R.string.icon_pack),
+                destination = GeneralIconPack,
+            )
+            NavigationActionPreference(
+                label = stringResource(id = R.string.icon_shape_label),
+                destination = GeneralIconShape(),
+            )
+            NavigationActionPreference(
                 label = stringResource(id = R.string.themed_icon_title),
                 destination = GeneralThemedIcons,
                 subtitle = themedIconsSubtitle,
+            )
+            NavigationActionPreference(
+                label = stringResource(id = R.string.advanced_icon_settings_title),
+                destination = GeneralAdvancedIcons,
             )
         }
 

@@ -5,7 +5,6 @@ import android.content.res.Configuration
 import android.os.Build
 import android.util.Log
 import app.lawnchair.icons.shape.IconShape
-import app.lawnchair.icons.shape.IconShapeManager
 import app.lawnchair.icons.shape.PathShapeDelegate
 import app.lawnchair.preferences.PreferenceChangeListener
 import app.lawnchair.preferences.PreferenceManager
@@ -144,23 +143,14 @@ constructor(
     private fun prefs1State(): String = statePrefs1.joinToString(",") { it.get().toString() }
 
     private fun parseIconStateV2(oldState: IconState?): IconState {
-        val usePersonalizeShape = MotoSystemSettings.isPersonalizeInstalled(context)
         val currentAppShape: IconShape = try {
-            if (usePersonalizeShape) {
-                IconShapeManager.getSystemIconShape(context)
-            } else {
-                prefs2.iconShape.firstCached()
-            }
+            prefs2.iconShape.firstCached()
         } catch (e: Exception) {
             Log.d(TAG, "Error getting icon shape", e)
             IconShape.Circle
         }
         val currentFolderShape: IconShape = try {
-            if (usePersonalizeShape) {
-                IconShapeManager.getSystemIconShape(context)
-            } else {
-                prefs2.folderShape.firstCached()
-            }
+            prefs2.folderShape.firstCached()
         } catch (e: Exception) {
             Log.d(TAG, "Error getting folder shape", e)
             IconShape.Circle
