@@ -230,7 +230,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                                 }
                             }
 
-                            QsbIconId.MIC -> voiceIntent?.let { runCatching { context.startActivity(it) } }
+                            QsbIconId.MIC -> voiceIntent?.let {
+                                runCatching { context.startActivity(it) }
+                            }
 
                             QsbIconId.LENS -> {
                                 val launcher = context.launcher

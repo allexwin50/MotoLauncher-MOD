@@ -175,6 +175,16 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         }
     }
 
+    public void onGesturePillHiddenChanged() {
+        int taskbarBottomMargin = mActivity.getDeviceProfile()
+                .getTaskbarProfile()
+                .getBottomMargin();
+        mStashedHandleView.getLayoutParams().height = mActivity.isGesturePillHidden()
+                ? 0
+                : mTaskbarSize + taskbarBottomMargin;
+        mStashedHandleView.requestLayout();
+    }
+
     /**
      * Returns the stashed handle bounds.
      *

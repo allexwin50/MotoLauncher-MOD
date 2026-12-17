@@ -3,11 +3,6 @@ package app.lawnchair.qsb
 import android.content.Context
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -417,25 +412,16 @@ fun LawnQsbUi(
                 Spacer(Modifier.weight(1f))
 
                 val visibleIcons = state.endIcons.filter { it.visible }
-                AnimatedContent(
-                    targetState = visibleIcons,
-                    transitionSpec = {
-                        fadeIn() togetherWith fadeOut() using SizeTransform(clip = false)
-                    },
-                    label = "endIcons",
-                    contentAlignment = Alignment.CenterEnd,
-                ) { icons ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(end = 4.dp),
-                    ) {
-                        icons.forEach { icon ->
-                            QsbExpressiveIcon(
-                                icon = icon,
-                                shape = innerShape,
-                                onClick = { actions.onEndIconClick(icon.id) },
-                            )
-                        }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(end = 4.dp),
+                ) {
+                    visibleIcons.forEach { icon ->
+                        QsbExpressiveIcon(
+                            icon = icon,
+                            shape = innerShape,
+                            onClick = { actions.onEndIconClick(icon.id) },
+                        )
                     }
                 }
             }
@@ -528,26 +514,17 @@ fun LawnQsbUi(
         Spacer(Modifier.weight(1f))
 
         val visibleIcons = state.endIcons.filter { it.visible }
-        AnimatedContent(
-            targetState = visibleIcons,
-            transitionSpec = {
-                fadeIn() togetherWith fadeOut() using SizeTransform(clip = false)
-            },
-            label = "endIcons",
-            contentAlignment = Alignment.CenterEnd,
-        ) { icons ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                icons.forEachIndexed { index, icon ->
-                    val isLast = index == icons.lastIndex
-                    QsbIcon(
-                        icon = icon,
-                        shape = outerShape,
-                        onClick = { actions.onEndIconClick(icon.id) },
-                        modifier = Modifier.addIf(isLast) {
-                            offset(x = (-6).dp)
-                        },
-                    )
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            visibleIcons.forEachIndexed { index, icon ->
+                val isLast = index == visibleIcons.lastIndex
+                QsbIcon(
+                    icon = icon,
+                    shape = outerShape,
+                    onClick = { actions.onEndIconClick(icon.id) },
+                    modifier = Modifier.addIf(isLast) {
+                        offset(x = (-6).dp)
+                    },
+                )
             }
         }
     }

@@ -238,7 +238,9 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
         mTaskbarIconAlpha.setUpdateVisibility(true);
         mModelCallbacks = TaskbarModelCallbacksFactory.newInstance(mActivity)
                 .create(mActivity, mTaskbarView);
-        mTaskbarBottomMargin = activity.getDeviceProfile().getTaskbarProfile().getBottomMargin();
+        mTaskbarBottomMargin = activity.isGesturePillHidden()
+                ? 0
+                : activity.getDeviceProfile().getTaskbarProfile().getBottomMargin();
         mStashedHandleHeight = activity.getResources()
                 .getDimensionPixelSize(R.dimen.taskbar_stashed_handle_height);
 
@@ -305,6 +307,20 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
         if (enableTaskbarPinning()) {
             mTaskbarView.addOnLayoutChangeListener(mTaskbarViewLayoutChangeListener);
         }
+    }
+
+    public void onGesturePillHiddenChanged() {
+        int taskbarHeight = mActivity.isPhoneMode()
+                ? mActivity.getResources().getDimensionPixelSize(R.dimen.taskbar_phone_size)
+                : mActivity.getDeviceProfile().getTaskbarProfile().getHeight();
+        mTaskbarView.getLayoutParams().height =
+                mActivity.isGesturePillHidden() ? 0 : taskbarHeight;
+        mTaskbarBottomMargin = mActivity.isGesturePillHidden()
+                ? 0
+                : mActivity.getDeviceProfile().getTaskbarProfile().getBottomMargin();
+        mTaskbarView.requestLayout();
+        mActivity.setTaskbarWindowSize(
+                mActivity.isGesturePillHidden() ? 0 : mActivity.getDefaultTaskbarWindowSize());
     }
 
     /**

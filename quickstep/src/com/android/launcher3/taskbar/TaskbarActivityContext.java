@@ -62,12 +62,14 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo.Config;
 import android.content.pm.LauncherApps;
 import android.content.res.Resources;
+import android.database.ContentObserver;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
+import android.net.Uri;
 import android.os.IRemoteCallback;
 import android.os.Process;
 import android.os.Trace;
@@ -245,6 +247,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private boolean mIsNavBarForceVisible;
     private boolean mIsNavBarKidsMode;
     private boolean mIsGesturePillHidden;
+    private final @Nullable ContentObserver mHideGesturePillObserver;
 
     private boolean mIsDestroyed = false;
     private boolean mAddedWindow = false;
@@ -394,6 +397,19 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                 new NudgeViewController(this, nudgeView));
 
         mLauncherPrefs = LauncherPrefs.get(this);
+        Uri hideGesturePillUri = MotoSystemSettings.getHideGesturePillUri();
+        if (hideGesturePillUri != null) {
+            mHideGesturePillObserver = new ContentObserver(getMainThreadHandler()) {
+                @Override
+                public void onChange(boolean selfChange, Uri uri) {
+                    updateGesturePillHidden();
+                }
+            };
+            getContentResolver().registerContentObserver(
+                    hideGesturePillUri, false, mHideGesturePillObserver);
+        } else {
+            mHideGesturePillObserver = null;
+        }
         onViewCreated();
     }
 
@@ -839,6 +855,18 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         return mIsGesturePillHidden;
     }
 
+    private void updateGesturePillHidden() {
+        boolean hidden = MotoSystemSettings.isHideGesturePillEnabled(this);
+        if (hidden == mIsGesturePillHidden) {
+            return;
+        }
+        mIsGesturePillHidden = hidden;
+        mControllers.taskbarStashController.onGesturePillHiddenChanged();
+        mControllers.taskbarViewController.onGesturePillHiddenChanged();
+        mControllers.stashedHandleViewController.onGesturePillHiddenChanged();
+        mControllers.taskbarInsetsController.onTaskbarOrBubblebarWindowHeightOrInsetsChanged();
+    }
+
     public boolean imeDrawsImeNavBar() {
         return mImeDrawsImeNavBar;
     }
@@ -1071,6 +1099,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      * Called when this instance of taskbar is no longer needed
      */
     public void onDestroy() {
+        if (mHideGesturePillObserver != null) {
+            getContentResolver().unregisterContentObserver(mHideGesturePillObserver);
+        }
         onViewDestroyed();
         removeTaskbarSnapshot();
         mIsDestroyed = true;

@@ -146,6 +146,7 @@ class TaskbarBackgroundRenderer(private val context: TaskbarActivityContext) {
 
     /** Draws the background with the given paint and height, on the provided canvas. */
     fun draw(canvas: Canvas) {
+        if (context.isGesturePillHidden) return
         if (isInSetup) return
         val isTransientTaskbar = context.isTransientTaskbar
         canvas.save()

@@ -9,6 +9,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
@@ -303,6 +304,21 @@ object MotoSystemSettings {
             0
         }
         return motoValue == 1 || secureValue == 1
+    }
+
+    @JvmStatic
+    fun getHideGesturePillUri(): Uri? {
+        return try {
+            val clazz = Class.forName(MOTO_SETTINGS_SECURE_CLASS)
+            val method = clazz.getMethod("getUriFor", String::class.java)
+            method.invoke(null, KEY_HIDE_GESTURE_PILL) as? Uri
+        } catch (_: Throwable) {
+            try {
+                Settings.Secure.getUriFor(KEY_HIDE_GESTURE_PILL)
+            } catch (_: Throwable) {
+                null
+            }
+        }
     }
 
     @JvmStatic
