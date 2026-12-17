@@ -191,6 +191,7 @@ fun rememberHotseatQsbState(
     return remember(searchProvider, themed, showMic, showLens, searchLabel, voiceSearchLabel, lensLabel) {
         val iconRes = if (themed) searchProvider.themedIcon else searchProvider.icon
         val isGoogleProvider = searchProvider == Google || searchProvider == GoogleGo || searchProvider == PixelSearch
+        val showSearch = searchProvider == Google || searchProvider == PixelSearch
 
         QsbState(
             contentDescription = searchLabel,
@@ -217,6 +218,14 @@ fun rememberHotseatQsbState(
                     method = ThemingMethod.THEME_BY_LAYER_ID,
                     contentDescription = lensLabel,
                     visible = showLens,
+                ),
+                QsbIconState(
+                    id = QsbIconId.SEARCH,
+                    resId = R.drawable.ic_qsb_search,
+                    themed = themed,
+                    method = ThemingMethod.TINT,
+                    contentDescription = searchLabel,
+                    visible = showSearch,
                 ),
             ),
         )

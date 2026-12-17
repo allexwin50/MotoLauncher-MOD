@@ -1,10 +1,11 @@
 package app.lawnchair.qsb
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.graphics.RectF
+import android.net.Uri
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import android.widget.FrameLayout
@@ -101,29 +102,30 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                             strokeWidth = prefs.hotseatQsbStrokeWidth.observeAsState().value,
                         )
 
-                        val actions = QsbActions(
-                            onQsbClick = {
-                                val launcher = context.launcher
-                                launcher.lifecycleScope.launch {
-                                    if (prefs2.matchHotseatQsbStyle.firstCached()) {
-                                        val searchUiManager = launcher.appsView.searchUiManager
-                                        searchUiManager.setDirectFocus(true)
-                                        searchUiManager.editText?.showKeyboard()
-                                        launcher.animateToAllApps()
-                                    } else {
-                                        searchProvider.launch(launcher)
-                                    }
+                        val onQsbClick = {
+                            val launcher = context.launcher
+                            launcher.lifecycleScope.launch {
+                                if (prefs2.matchHotseatQsbStyle.firstCached()) {
+                                    val searchUiManager = launcher.appsView.searchUiManager
+                                    searchUiManager.setDirectFocus(true)
+                                    searchUiManager.editText?.showKeyboard()
+                                    launcher.animateToAllApps()
+                                } else {
+                                    searchProvider.launch(launcher)
                                 }
-                            },
+                            }
+                        }
+
+                        val actions = QsbActions(
+                            onQsbClick = onQsbClick,
                             onQsbLongClick = ::openOptions,
                             onStartIconClick = null,
                             onEndIconClick = { id ->
-                                runCatching {
-                                    when (id) {
-                                        QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
-                                        QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
-                                        else -> null
-                                    }
+                                when (id) {
+                                    QsbIconId.SEARCH -> onQsbClick()
+                                    QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
+                                    QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
+                                    else -> Unit
                                 }
                             },
                         )
@@ -221,9 +223,6 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
     }
 
     companion object {
-        private const val LENS_PACKAGE = "com.google.ar.lens"
-        private const val LENS_ACTIVITY = "com.google.vr.apps.ornament.app.lens.LensLauncherActivity"
-
         fun getVoiceIntent(
             provider: QsbSearchProvider,
             context: Context,
@@ -238,8 +237,18 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
         }
 
         fun getLensIntent(context: Context): Intent? {
-            val lensIntent = Intent.makeMainActivity(ComponentName(LENS_PACKAGE, LENS_ACTIVITY))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            val lensUri = Uri.parse("googleapp://lens")
+                .buildUpon()
+                .appendQueryParameter("lens_intent_type", "31")
+                .appendQueryParameter(
+                    "ActivityLaunchTimestampNanos",
+                    SystemClock.elapsedRealtimeNanos().toString(),
+                )
+                .build()
+            val lensIntent = Intent(Intent.ACTION_VIEW, lensUri)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED,
+                )
             if (context.packageManager.resolveActivity(lensIntent, 0) == null) return null
 
             return lensIntent

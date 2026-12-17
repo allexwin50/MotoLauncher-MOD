@@ -29,6 +29,11 @@ data object Google : QsbSearchProvider(
     supportVoiceIntent = true,
     website = "https://www.google.com/",
 ) {
+    override fun handleCreateVoiceIntent(): Intent =
+        Intent(Intent.ACTION_VOICE_ASSIST)
+            .addFlags(INTENT_FLAGS)
+            .setPackage(packageName)
+
     override suspend fun launch(launcher: Launcher, forceWebsite: Boolean) {
         if (!forceWebsite) {
             val subscription = getSearchIntent(launcher)
