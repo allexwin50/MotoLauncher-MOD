@@ -120,8 +120,14 @@ constructor(
         }
     }
 
-    fun refreshThemeState() {
-        uiExecutor.execute { verifyIconState() }
+    fun refreshThemeState(onRefreshed: () -> Unit = {}) {
+        uiExecutor.execute {
+            try {
+                verifyIconState()
+            } finally {
+                onRefreshed()
+            }
+        }
     }
 
     override fun verifyIconState() {

@@ -83,6 +83,10 @@
             <intent-filter>
                 <action android:name="com.motorola.launcher3.ICON_PACK_CHANGED" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.OVERLAY_CHANGED" />
+                <data android:scheme="package" />
+            </intent-filter>
         </receiver>
     </application>
 </manifest>

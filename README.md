@@ -17,7 +17,7 @@ Projeto independente voltado 100% para dispositivos **Motorola** (`com.motorola.
    - `GridCustomizationsProxy` (`com.motorola.launcher3.grid_control`): suporte a `/reload_icon`, `clear_observers`, `/get_icon_themed`, `/set_icon_themed`, `/list_options`, `/default_grid`, `get_preview`.
    - `LauncherCustomizationProvider`: permissão automática para apps de sistema da Motorola (`com.motorola.personalize`, `com.motorola.styles`, `com.motorola.launcherconfig`).
    - `LauncherProvider` (`com.motorola.launcher3.settings`): suporte aos métodos `get_home_screen_rows_columns` e `is_new_grid_support`.
-   - `MotoIconPackReceiver`: escuta `com.motorola.launcher3.ICON_PACK_CHANGED` e recarrega os ícones automaticamente.
+   - `MotoIconPackReceiver`: sincroniza o pacote selecionado no Personalizar (inclusive ao iniciar) e atualiza os ícones após mudanças de pacote ou overlay de forma.
    - `PredictedAppsProvider`: expõe `content://com.motorola.launcher3.PredictedApps` para o Split Screen Smart Suggestions do SystemUI Motorola.
 
 ## Compilação automática via GitHub Actions

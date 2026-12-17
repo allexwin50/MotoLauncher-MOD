@@ -316,12 +316,8 @@ object MotoSystemSettings {
     }
 
     @JvmStatic
-    fun getAppliedMotoIconPack(context: Context): String {
-        val raw = try {
-            Settings.Secure.getString(context.contentResolver, KEY_PREF_ICON_PACK)
-        } catch (_: Throwable) {
-            null
-        }?.trim().orEmpty()
+    fun getAppliedMotoIconPack(context: Context): String? {
+        val raw = getMotoSecureString(context, KEY_PREF_ICON_PACK)?.trim() ?: return null
         if (raw.isEmpty() || raw.equals(SYSTEM_ICON_PACK_VALUE, ignoreCase = true)) {
             return ""
         }
@@ -525,6 +521,7 @@ object MotoSystemSettings {
                 if (value != null) return value
             } catch (_: Throwable) {
             }
+
             val method = clazz.getMethod(
                 "getInt",
                 ContentResolver::class.java,
@@ -539,6 +536,41 @@ object MotoSystemSettings {
             Settings.Secure.getInt(context.contentResolver, key, defaultValue)
         } catch (_: Throwable) {
             defaultValue
+        }
+    }
+
+    private fun getMotoSecureString(context: Context, key: String): String? {
+        try {
+            val clazz = Class.forName(MOTO_SETTINGS_SECURE_CLASS)
+            try {
+                val methodForUser = clazz.getMethod(
+                    "getStringForUser",
+                    ContentResolver::class.java,
+                    String::class.java,
+                    java.lang.Integer.TYPE,
+                )
+                val value = methodForUser.invoke(
+                    null,
+                    context.contentResolver,
+                    key,
+                    currentUserId(),
+                ) as? String
+                if (value != null) return value
+            } catch (_: Throwable) {
+            }
+            val method = clazz.getMethod(
+                "getString",
+                ContentResolver::class.java,
+                String::class.java,
+            )
+            val value = method.invoke(null, context.contentResolver, key) as? String
+            if (value != null) return value
+        } catch (_: Throwable) {
+        }
+        return try {
+            Settings.Secure.getString(context.contentResolver, key)
+        } catch (_: Throwable) {
+            null
         }
     }
 

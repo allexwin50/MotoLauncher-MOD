@@ -3,6 +3,7 @@ package com.motorola.launcher3
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import app.lawnchair.icons.LawnchairThemeManager
 import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.preferences.PreferenceManager
@@ -16,8 +17,9 @@ import com.android.quickstep.RecentsModel
 class MotoIconPackReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == ACTION_ICON_PACK_CHANGED || intent?.action == ACTION_OVERLAY_CHANGED) {
-            syncFromMotoSettings(context, forceReloadEvenIfUnchanged = true)
+        when (intent?.action) {
+            ACTION_ICON_PACK_CHANGED -> syncFromMotoSettings(context, forceReloadEvenIfUnchanged = true)
+            ACTION_OVERLAY_CHANGED -> reloadAllIcons(context)
         }
     }
 
@@ -36,13 +38,15 @@ class MotoIconPackReceiver : BroadcastReceiver() {
                 IconPackProvider.INSTANCE.get(appContext).clearCache()
                 val motoPack = MotoSystemSettings.getAppliedMotoIconPack(appContext)
                 val pref = PreferenceManager.getInstance(appContext).iconPackPackage
-                if (pref.get() != motoPack) {
+                val changed = motoPack != null && pref.get() != motoPack
+                if (motoPack != null && changed) {
                     pref.set(motoPack)
                 }
-                if (forceReloadEvenIfUnchanged || pref.get() == motoPack) {
+                if (forceReloadEvenIfUnchanged || changed) {
                     reloadAllIcons(appContext)
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to sync Motorola icon pack settings", t)
             }
         }
 
@@ -51,21 +55,36 @@ class MotoIconPackReceiver : BroadcastReceiver() {
             try {
                 val appContext = context.applicationContext
                 IconPackProvider.INSTANCE.get(appContext).clearCache()
-                (ThemeManager.INSTANCE.get(appContext) as? LawnchairThemeManager)?.refreshThemeState()
                 val idp = InvariantDeviceProfile.INSTANCE.get(appContext)
                 val las = LauncherAppState.INSTANCE.get(appContext)
-                RecentsModel.INSTANCE.get(appContext).onThemeChanged()
-                Executors.MODEL_EXECUTOR.execute {
+                val reloadIcons = {
                     try {
-                        LauncherIcons.clearPool(appContext)
-                        las.iconCache.clearMemoryCache()
-                        las.iconCache.updateIconParams(idp.fillResIconDpi, idp.iconBitmapSize)
-                        las.model.forceReload()
+                        RecentsModel.INSTANCE.get(appContext).onThemeChanged()
                     } catch (_: Throwable) {
                     }
+                    Executors.MODEL_EXECUTOR.execute {
+                        try {
+                            LauncherIcons.clearPool(appContext)
+                            las.iconCache.clearMemoryCache()
+                            las.iconCache.updateIconParams(idp.fillResIconDpi, idp.iconBitmapSize)
+                            las.model.forceReload()
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "Failed to reload launcher icons", t)
+                        }
+                    }
                 }
-            } catch (_: Throwable) {
+                val themeManager =
+                    ThemeManager.INSTANCE.get(appContext) as? LawnchairThemeManager
+                if (themeManager != null) {
+                    themeManager.refreshThemeState(reloadIcons)
+                } else {
+                    reloadIcons()
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to refresh launcher icons", t)
             }
         }
+
+        private const val TAG = "MotoIconPackReceiver"
     }
 }

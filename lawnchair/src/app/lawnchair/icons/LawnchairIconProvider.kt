@@ -407,7 +407,7 @@ class LawnchairIconProvider @Inject constructor(
             } catch (_: Throwable) {
             }
             val appliedMotoPack = MotoSystemSettings.getAppliedMotoIconPack(context)
-            if (appliedMotoPack.isNotEmpty() && iconPackPref.get().isEmpty()) {
+            if (appliedMotoPack != null && appliedMotoPack != iconPackPref.get()) {
                 iconPackPref.set(appliedMotoPack)
             }
         }
