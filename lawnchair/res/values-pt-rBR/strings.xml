@@ -703,6 +703,7 @@ Essa nova versão é atualização Major e pode ser menos estável\".</string>
     <string name="label_search">Pesquisar</string>
     <string name="label_lens">Google Lens</string>
     <string name="label_voice_search">Pesquisa por Voz</string>
+    <string name="label_ai_mode">Modo IA</string>
     <!-- App drawer settings -->
     <string name="hidden_apps_label">Aplicativos ocultos</string>
     <string name="pref_all_apps_bulk_icon_loading_title">Carregar aplicativos em massa</string>

@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
@@ -62,13 +66,14 @@ enum class QsbIconId {
     SEARCH,
     MIC,
     LENS,
+    AI_MODE,
     CLEAR,
 }
 
 /**
  * Represents the state and visual configuration of an individual icon within the Quick Search Bar (QSB).
  *
- * @property id The unique identifier for the icon (e.g., SEARCH, MIC, LENS).
+ * @property id The unique identifier for the icon (e.g., SEARCH, MIC, LENS, AI_MODE).
  * @property resId The drawable resource ID used for the icon's imagery.
  * @property themed Whether the icon should adapt its colors based on the current system or launcher theme.
  * @property contentDescription The accessibility label for the icon.
@@ -86,14 +91,14 @@ data class QsbIconState(
 )
 
 /**
- * Defines the visual appearance and styling of the Quick Search Bar (QSB).
+ * Represents the visual styling configuration for the Quick Search Bar (QSB).
  *
- * @property themed Whether the background and stroke should follow the system or launcher theme colors.
- * @property backgroundAlpha The transparency level of the QSB background, ranging from 0.0 to 1.0.
- * @property backgroundColor The color value used for the QSB background fill.
- * @property strokeColor The color value used for the QSB's outline/border.
- * @property strokeWidthPx The thickness of the QSB's border in pixels.
- * @property cornerRadiusPx The radius used for the rounded corners of the QSB in pixels.
+ * @property themed Whether the QSB should adapt to the system theme or wallpaper colors.
+ * @property backgroundAlpha The opacity of the QSB background, ranging from 0.0f (transparent) to 1.0f (opaque).
+ * @property backgroundColor The color integer for the QSB background.
+ * @property strokeColor The color integer for the QSB border/outline.
+ * @property strokeWidthPx The width of the QSB border in pixels.
+ * @property cornerRadiusPx The corner radius of the QSB in pixels.
  */
 @Immutable
 data class QsbStyle(
@@ -111,12 +116,14 @@ data class QsbStyle(
  * @property contentDescription The accessibility label for the entire search bar container.
  * @property startIcon The state of the primary icon displayed at the beginning of the bar (usually the search provider logo).
  * @property endIcons A list of icons to be displayed at the end of the bar (e.g., Microphone, Lens, or Clear).
+ * @property actionPillIcon Optional trailing circular pill action (e.g., Pixel M3 Expressive AI Mode button).
  */
 @Immutable
 data class QsbState(
     val contentDescription: String,
     val startIcon: QsbIconState,
     val endIcons: List<QsbIconState>,
+    val actionPillIcon: QsbIconState? = null,
 )
 
 /**
@@ -125,7 +132,7 @@ data class QsbState(
  * @property onQsbClick Callback invoked when the main body of the search bar is clicked.
  * @property onQsbLongClick Callback invoked when the main body of the search bar is long clicked.
  * @property onStartIconClick Optional callback invoked when the leading icon (e.g., search provider logo) is clicked.
- * @property onEndIconClick Callback invoked when one of the trailing icons (e.g., Mic, Lens, or Clear) is clicked,
+ * @property onEndIconClick Callback invoked when one of the trailing icons (e.g., Mic, Lens, AI Mode, or Clear) is clicked,
  * passing the specific [QsbIconId] of the clicked icon.
  */
 @Immutable
@@ -138,15 +145,6 @@ data class QsbActions(
 
 /**
  * Builds a [QsbStyle] instance based on the provided parameters.
- *
- * @param context The context used to resolve colors and dimensions.
- * @param themed Whether the search bar background and components should follow the system theme.
- * @param backgroundAlpha The background opacity, provided as a percentage (0-100).
- * @param backgroundColor The integer color value for the search bar background.
- * @param cornerRadius A factor used to calculate the final corner radius.
- * @param strokeColor The color of the search bar border. If null, the theme's accent color is used.
- * @param strokeWidth The width of the search bar border in pixels.
- * @return A [QsbStyle] object containing the processed styling configuration.
  */
 fun buildQsbStyle(
     context: Context,
@@ -167,15 +165,6 @@ fun buildQsbStyle(
 
 /**
  * Creates and remembers a [QsbState] tailored for the Hotseat (dock) search bar.
- *
- * This function handles the logic for selecting appropriate icons and theming based on the
- * chosen [searchProvider] and visibility settings for the microphone and lens icons.
- *
- * @param searchProvider The search engine provider currently selected.
- * @param themed Whether the icons should use themed (monochrome) variants if available.
- * @param showMic Whether the voice search (microphone) icon should be visible.
- * @param showLens Whether the Google Lens icon should be visible.
- * @return A remembered [QsbState] containing the configuration for the Hotseat QSB.
  */
 @Composable
 fun rememberHotseatQsbState(
@@ -187,11 +176,20 @@ fun rememberHotseatQsbState(
     val searchLabel = stringResource(R.string.label_search)
     val voiceSearchLabel = stringResource(R.string.label_voice_search)
     val lensLabel = stringResource(R.string.label_lens)
-
-    return remember(searchProvider, themed, showMic, showLens, searchLabel, voiceSearchLabel, lensLabel) {
+    val aiModeLabel = stringResource(R.string.label_ai_mode)
+    return remember(
+        searchProvider,
+        themed,
+        showMic,
+        showLens,
+        searchLabel,
+        voiceSearchLabel,
+        lensLabel,
+        aiModeLabel,
+    ) {
         val iconRes = if (themed) searchProvider.themedIcon else searchProvider.icon
         val isGoogleProvider = searchProvider == Google || searchProvider == GoogleGo || searchProvider == PixelSearch
-        val showSearch = searchProvider == Google || searchProvider == PixelSearch
+        val showAiMode = searchProvider == Google || searchProvider == PixelSearch
 
         QsbState(
             contentDescription = searchLabel,
@@ -219,14 +217,14 @@ fun rememberHotseatQsbState(
                     contentDescription = lensLabel,
                     visible = showLens,
                 ),
-                QsbIconState(
-                    id = QsbIconId.SEARCH,
-                    resId = R.drawable.ic_qsb_search,
-                    themed = themed,
-                    method = ThemingMethod.TINT,
-                    contentDescription = searchLabel,
-                    visible = showSearch,
-                ),
+            ),
+            actionPillIcon = QsbIconState(
+                id = QsbIconId.AI_MODE,
+                resId = R.drawable.ic_ai_mode_color,
+                themed = themed,
+                method = ThemingMethod.THEME_BY_LAYER_ID,
+                contentDescription = aiModeLabel,
+                visible = showAiMode,
             ),
         )
     }
@@ -234,17 +232,6 @@ fun rememberHotseatQsbState(
 
 /**
  * Creates and remembers a [QsbState] tailored for the All Apps search bar.
- *
- * This function handles the logic for selecting appropriate icons and theming based on the
- * chosen [searchProvider] and visibility settings for the microphone, lens, and clear icons.
- *
- * @param searchProvider The search engine provider currently selected.
- * @param themed Whether the icons should use themed (monochrome) variants if available.
- * @param shouldShowIcons Whether the icons should be visible.
- * @param queryEmpty Whether the search query is empty.
- * @param showMic Whether the voice search (microphone) icon should be visible.
- * @param showLens Whether the Google Lens icon should be visible.
- * @return A remembered [QsbState] containing the configuration for the All Apps QSB.
  */
 @Composable
 fun rememberAllAppsQsbState(
@@ -259,7 +246,6 @@ fun rememberAllAppsQsbState(
     val voiceSearchLabel = stringResource(R.string.label_voice_search)
     val lensLabel = stringResource(R.string.label_lens)
     val clearLabel = stringResource(R.string.search_input_action_clear_results)
-
     return remember(searchProvider, themed, shouldShowIcons, queryEmpty, showMic, showLens, searchLabel, voiceSearchLabel, lensLabel, clearLabel) {
         val iconRes = if (themed && shouldShowIcons) searchProvider.themedIcon else searchProvider.icon
         val resId = if (shouldShowIcons) iconRes else R.drawable.ic_qsb_search
@@ -327,16 +313,8 @@ fun getHotseatBackgroundColor(context: Context, themed: Boolean, themedBackgroun
 }
 
 /**
- * A Composable that represents the UI for the Quick Search Bar (QSB).
- *
- * This component renders a search bar with a customizable background, optional border,
- * a starting icon (typically the search provider logo), and a set of trailing icons
- * (such as microphone or lens) based on the provided state.
- *
- * @param state The visual state of the QSB, including the icons and content descriptions.
- * @param style The styling configuration, including colors, transparency, and corner radius.
- * @param actions The click handlers for the main bar and individual icons.
- * @param modifier The [Modifier] to be applied to the QSB container.
+ * Renders the Quick Search Bar (QSB), supporting both Pixel Material 3 Expressive segmented
+ * search bar layout (with AI Mode action pill) and the standard single-pill layout.
  */
 @Composable
 fun LawnQsbUi(
@@ -346,27 +324,172 @@ fun LawnQsbUi(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-
     val cornerRadius = with(density) { style.cornerRadiusPx.toDp() }
     val strokeWidth = with(density) { style.strokeWidthPx.toDp() }
-    val shape = RoundedCornerShape(cornerRadius)
+    val outerShape = RoundedCornerShape(cornerRadius)
+    val actionIcon = state.actionPillIcon?.takeIf { it.visible }
+
+    if (actionIcon != null) {
+        val outerPadding = 4.dp
+        val innerCornerRadius = (cornerRadius - outerPadding).coerceAtLeast(0.dp)
+        val innerShape = RoundedCornerShape(innerCornerRadius)
+        val outerAlpha = if (style.backgroundAlpha >= 0.99f) 1f else style.backgroundAlpha * 0.72f
+        val baseInnerColor = ComposeColor(style.backgroundColor)
+        val outerBgColor = (
+            if (style.themed) {
+                lerp(
+                    MaterialTheme.colorScheme.surfaceContainerHighest,
+                    MaterialTheme.colorScheme.secondaryContainer,
+                    0.55f,
+                )
+            } else if (baseInnerColor.luminance() < 0.5f) {
+                ComposeColor(0xFF35373C)
+            } else {
+                ComposeColor(0xFFE6E8EC)
+            }
+            ).copy(alpha = outerAlpha)
+        val innerBgColor = (
+            if (style.themed) {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            } else {
+                baseInnerColor
+            }
+            ).copy(alpha = style.backgroundAlpha)
+
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = state.contentDescription }
+                .clip(outerShape)
+                .background(outerBgColor, outerShape)
+                .addIf(style.strokeWidthPx > 0f) {
+                    border(strokeWidth, ComposeColor(style.strokeColor), outerShape)
+                }
+                .padding(outerPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(innerShape)
+                    .background(innerBgColor, innerShape)
+                    .combinedClickable(
+                        onClick = actions.onQsbClick,
+                        onLongClick = actions.onQsbLongClick,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            focusRingShape = innerShape,
+                        ),
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .requiredWidth(48.dp)
+                        .fillMaxHeight()
+                        .then(
+                            if (actions.onStartIconClick != null) {
+                                Modifier
+                                    .clip(innerShape)
+                                    .qsbClickable(
+                                        onClick = actions.onStartIconClick,
+                                        shape = innerShape,
+                                    )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = rememberThemedIconPainter(
+                            resId = state.startIcon.resId,
+                            themed = state.startIcon.themed,
+                            method = state.startIcon.method,
+                        ),
+                        contentDescription = state.startIcon.contentDescription,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                val visibleIcons = state.endIcons.filter { it.visible }
+                AnimatedContent(
+                    targetState = visibleIcons,
+                    transitionSpec = {
+                        fadeIn() togetherWith fadeOut() using SizeTransform(clip = false)
+                    },
+                    label = "endIcons",
+                    contentAlignment = Alignment.CenterEnd,
+                ) { icons ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = 4.dp),
+                    ) {
+                        icons.forEach { icon ->
+                            QsbExpressiveIcon(
+                                icon = icon,
+                                shape = innerShape,
+                                onClick = { actions.onEndIconClick(icon.id) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.width(outerPadding))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                    .clip(innerShape)
+                    .background(innerBgColor, innerShape)
+                    .combinedClickable(
+                        onClick = { actions.onEndIconClick(actionIcon.id) },
+                        onLongClick = actions.onQsbLongClick,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            focusRingShape = innerShape,
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = rememberThemedIconPainter(
+                        resId = actionIcon.resId,
+                        themed = actionIcon.themed,
+                        method = actionIcon.method,
+                    ),
+                    contentDescription = actionIcon.contentDescription,
+                    tint = ComposeColor.Unspecified,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        return
+    }
 
     val containerModifier = modifier
         .fillMaxWidth()
         .semantics { contentDescription = state.contentDescription }
-        .clip(shape)
-        .background(ComposeColor(style.backgroundColor).copy(alpha = style.backgroundAlpha), shape)
+        .clip(outerShape)
+        .background(ComposeColor(style.backgroundColor).copy(alpha = style.backgroundAlpha), outerShape)
         .combinedClickable(
             onClick = actions.onQsbClick,
             onLongClick = actions.onQsbLongClick,
             interactionSource = remember { MutableInteractionSource() },
             indication = ripple(
                 color = MaterialTheme.colorScheme.onSurface,
-                focusRingShape = shape,
+                focusRingShape = outerShape,
             ),
         )
         .addIf(style.strokeWidthPx > 0f) {
-            border(strokeWidth, ComposeColor(style.strokeColor), shape)
+            border(strokeWidth, ComposeColor(style.strokeColor), outerShape)
         }
 
     Row(
@@ -380,10 +503,10 @@ fun LawnQsbUi(
                 .then(
                     if (actions.onStartIconClick != null) {
                         Modifier
-                            .clip(shape)
+                            .clip(outerShape)
                             .qsbClickable(
                                 onClick = actions.onStartIconClick,
-                                shape = shape,
+                                shape = outerShape,
                             )
                     } else {
                         Modifier
@@ -418,7 +541,7 @@ fun LawnQsbUi(
                     val isLast = index == icons.lastIndex
                     QsbIcon(
                         icon = icon,
-                        shape = shape,
+                        shape = outerShape,
                         onClick = { actions.onEndIconClick(icon.id) },
                         modifier = Modifier.addIf(isLast) {
                             offset(x = (-6).dp)
@@ -430,13 +553,39 @@ fun LawnQsbUi(
     }
 }
 
+@Composable
+private fun QsbExpressiveIcon(
+    icon: QsbIconState,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .requiredWidth(44.dp)
+            .fillMaxHeight()
+            .clip(shape)
+            .qsbClickable(
+                onClick = onClick,
+                shape = shape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = rememberThemedIconPainter(
+                resId = icon.resId,
+                themed = icon.themed,
+                method = icon.method,
+            ),
+            contentDescription = icon.contentDescription,
+            tint = ComposeColor.Unspecified,
+            modifier = Modifier.size(if (icon.id == QsbIconId.MIC) 22.dp else 24.dp),
+        )
+    }
+}
+
 /**
- * A composable representing an icon button within the Quick Search Bar (QSB).
- *
- * @param icon the state defining the icon's resource, theming, and accessibility description.
- * @param shape the shape used for clipping and the ripple indication.
- * @param onClick the callback to be invoked when the icon is clicked.
- * @param modifier the [Modifier] to be applied to this icon container.
+ * A composable representing an icon button within the standard Quick Search Bar (QSB).
  */
 @Composable
 fun QsbIcon(
@@ -514,13 +663,20 @@ private fun LawnQsbUiPreview() {
                         method = ThemingMethod.THEME_BY_LAYER_ID,
                     ),
                 ),
+                actionPillIcon = QsbIconState(
+                    id = QsbIconId.AI_MODE,
+                    resId = R.drawable.ic_ai_mode_color,
+                    themed = false,
+                    contentDescription = "AI Mode",
+                    method = ThemingMethod.THEME_BY_LAYER_ID,
+                ),
             ),
             style = QsbStyle(
-                themed = false,
+                themed = true,
                 backgroundAlpha = 1f,
                 backgroundColor = MaterialTheme.colorScheme.surfaceVariant.toArgb(),
                 strokeColor = MaterialTheme.colorScheme.outline.toArgb(),
-                strokeWidthPx = 1f,
+                strokeWidthPx = 0f,
                 cornerRadiusPx = 100f,
             ),
             actions = QsbActions(
@@ -530,7 +686,7 @@ private fun LawnQsbUiPreview() {
             ),
             modifier = Modifier
                 .padding(16.dp)
-                .height(52.dp),
+                .height(56.dp),
         )
     }
 }

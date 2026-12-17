@@ -116,6 +116,16 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                             }
                         }
 
+                        val onAiModeClick: () -> Unit = {
+                            val launcher = context.launcher
+                            launcher.lifecycleScope.launch {
+                                when (searchProvider) {
+                                    Google -> Google.launchAiMode(launcher)
+                                    else -> searchProvider.launch(launcher)
+                                }
+                            }
+                        }
+
                         val actions = QsbActions(
                             onQsbClick = onQsbClick,
                             onQsbLongClick = ::openOptions,
@@ -123,8 +133,9 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                             onEndIconClick = { id ->
                                 when (id) {
                                     QsbIconId.SEARCH -> onQsbClick()
-                                    QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
-                                    QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
+                                    QsbIconId.AI_MODE -> onAiModeClick()
+                                    QsbIconId.MIC -> voiceIntent?.let { runCatching { context.startActivity(it) } }
+                                    QsbIconId.LENS -> lensIntent?.let { runCatching { context.startActivity(it) } }
                                     else -> Unit
                                 }
                             },
@@ -162,7 +173,7 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                 val forceWebsite = preferenceManager2.hotseatQsbForceWebsite.get()
                 forceWebsite
                     .flatMapLatest {
-                        if (it) Google.getSearchIntent(context) else flowOf(null)
+                        if (!it) Google.getSearchIntent(context) else flowOf(null)
                     }
                     .collect()
             }

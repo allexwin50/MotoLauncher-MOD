@@ -224,7 +224,7 @@ private fun DockSearchBarPreview(
                     onQsbClick = {},
                     onEndIconClick = {},
                 ),
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.height(56.dp),
             )
         }
     }
