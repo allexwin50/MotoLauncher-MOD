@@ -241,6 +241,17 @@ public class AppPairsController {
         }
         AppPairInfo newAppPair = new AppPairInfo(apps);
 
+        Launcher launcher = getLauncher();
+        LauncherAccessibilityDelegate delegate = launcher == null
+                ? null : launcher.getAccessibilityDelegate();
+        if (delegate == null) {
+            Log.w(TAG, "Cannot save app pair: launcher accessibility delegate unavailable");
+            InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
+            showSaveFailureToast(saveContext.asContext());
+            return;
+        }
+        int displayId = gtv.getDisplayId();
+
         IconCache iconCache = LauncherAppState.getInstance(saveContext.asContext()).getIconCache();
         MODEL_EXECUTOR.execute(() -> {
             newAppPair.getAppContents().forEach(member -> {
@@ -249,19 +260,10 @@ public class AppPairsController {
                 iconCache.getTitleAndIcon(member, member.getMatchingLookupFlag());
             });
             MAIN_EXECUTOR.execute(() -> {
-                Launcher launcher = getLauncher();
-                LauncherAccessibilityDelegate delegate = launcher == null
-                        ? null : launcher.getAccessibilityDelegate();
-                if (delegate == null) {
-                    Log.w(TAG, "Cannot save app pair: launcher accessibility delegate unavailable");
-                    InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_SAVE_APP_PAIR);
-                    showSaveFailureToast(saveContext.asContext());
-                    return;
-                }
                 if (RecentsWindowFlags.enableLauncherOverviewInWindow) {
                     PerDisplayRepository<RecentsWindowManager> recentsWindowManagerRepository =
                             RecentsWindowManager.REPOSITORY_INSTANCE.get(saveContext.asContext());
-                    recentsWindowManagerRepository.get(gtv.getDisplayId())
+                    recentsWindowManagerRepository.get(displayId)
                             .getStateManager().moveToRestState();
                 }
                 delegate.addToWorkspace(newAppPair, true, (success) -> {

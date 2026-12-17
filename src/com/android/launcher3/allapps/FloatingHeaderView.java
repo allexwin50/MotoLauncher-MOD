@@ -297,7 +297,7 @@ public class FloatingHeaderView extends LinearLayout implements
         mMaxTranslation = 0;
         boolean searchBarIsFloating =
                 getParent() instanceof ActivityAllAppsContainerView<?> parent
-                        && parent.isSearchBarFloating();
+                        && (parent.isSearchBarFloating() || parent.isSearchBarAtBottom());
         boolean shouldAddSearchBarHeight = mSearchBarOffset > 0 && !searchBarIsFloating;
         if (shouldAddSearchBarHeight) {
             mMaxTranslation += mSearchBarOffset;

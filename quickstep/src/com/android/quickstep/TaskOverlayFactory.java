@@ -29,6 +29,7 @@ import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Build;
+import android.util.Log;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -43,6 +44,7 @@ import com.android.launcher3.util.ResourceBasedOverride;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.Snackbar;
 import com.android.quickstep.recents.domain.usecase.ThumbnailPosition;
+import com.android.quickstep.util.AppPairsController;
 import com.android.quickstep.util.RecentsOrientedState;
 import com.android.quickstep.views.DesktopTaskView;
 import com.android.quickstep.views.GroupedTaskView;
@@ -61,6 +63,7 @@ import java.util.List;
  * Factory class to create and add an overlays on the TaskView
  */
 public class TaskOverlayFactory implements ResourceBasedOverride {
+    private static final String TAG = "TaskOverlayFactory";
 
     public static List<SystemShortcut> getEnabledShortcuts(TaskView taskView,
             TaskContainer taskContainer) {
@@ -263,8 +266,14 @@ public class TaskOverlayFactory implements ResourceBasedOverride {
 
         protected void saveAppPair() {
             GroupedTaskView taskView = (GroupedTaskView) mTaskContainer.getTaskView();
-            taskView.getRecentsView().getSplitSelectController().getAppPairsController()
-                    .saveAppPair(taskView);
+            RecentsView recentsView = taskView.getRecentsView();
+            if (recentsView == null) {
+                Log.w(TAG, "Cannot save app pair: overview is unavailable");
+                return;
+            }
+            AppPairsController appPairsController =
+                    recentsView.getSplitSelectController().getAppPairsController();
+            endLiveTileMode(() -> appPairsController.saveAppPair(taskView));
         }
 
         /**
@@ -428,7 +437,7 @@ public class TaskOverlayFactory implements ResourceBasedOverride {
             }
 
             public void onSaveAppPair() {
-                endLiveTileMode(TaskOverlay.this::saveAppPair);
+                TaskOverlay.this.saveAppPair();
             }
         }
     }

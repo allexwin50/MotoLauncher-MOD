@@ -52,8 +52,11 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
 import android.graphics.Region;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.os.IRemoteCallback;
@@ -767,6 +770,9 @@ public class TouchInteractionService extends Service {
     private InputMonitorDisplayModel mInputMonitorDisplayModel;
     private InputMonitorCompat mInputMonitorCompat;
     private InputEventReceiver mInputEventReceiver;
+    private InputMonitorCompat mThreeFingerSplitInputMonitor;
+    private InputEventReceiver mThreeFingerSplitInputEventReceiver;
+    private ContentObserver mThreeFingerSplitSettingsObserver;
 
     private TaskbarManager mTaskbarManager;
     private ActionCornerHandler mActionCornerHandler;
@@ -921,10 +927,84 @@ public class TouchInteractionService extends Service {
      */
     private void onNavigationModeChanged() {
         initInputMonitor("onNavigationModeChanged()");
+        updateThreeFingerSplitGestureMonitor();
         resetHomeBounceSeenOnQuickstepEnabledFirstTime();
     }
     private void onNightModeChanged() {
         ActivityPreloadUtil.preloadOverviewForTIS(this, false /* fromInit */);
+    }
+
+    private void registerThreeFingerSplitSettingsObserver() {
+        Uri settingUri = MotoSystemSettings.getThreeFingerSplitScreenUri();
+        if (settingUri == null) {
+            Log.w(TAG, "Cannot observe Motorola three-finger split-screen setting");
+            return;
+        }
+
+        mThreeFingerSplitSettingsObserver = new ContentObserver(
+                new Handler(Looper.getMainLooper())) {
+            @Override
+            public void onChange(boolean selfChange, Uri uri) {
+                updateThreeFingerSplitGestureMonitor();
+            }
+        };
+        getContentResolver().registerContentObserver(
+                settingUri,
+                true,
+                mThreeFingerSplitSettingsObserver);
+    }
+
+    private void updateThreeFingerSplitGestureMonitor() {
+        boolean shouldMonitor = mUserUnlocked
+                && mDeviceStateRepository.get(DEFAULT_DISPLAY).isFullyGesturalNavMode()
+                && MotoSystemSettings.isThreeFingerSplitScreenEnabled(this);
+        if (shouldMonitor == (mThreeFingerSplitInputMonitor != null)) {
+            return;
+        }
+
+        if (!shouldMonitor) {
+            disposeThreeFingerSplitGestureMonitor();
+            return;
+        }
+
+        mThreeFingerSplitInputMonitor =
+                new InputMonitorCompat("three-finger-split-screen", DEFAULT_DISPLAY);
+        mThreeFingerSplitInputEventReceiver = mThreeFingerSplitInputMonitor.getInputReceiver(
+                Looper.getMainLooper(),
+                mMainChoreographer,
+                this::onThreeFingerSplitInputEvent);
+    }
+
+    private void disposeThreeFingerSplitGestureMonitor() {
+        if (mThreeFingerSplitInputEventReceiver != null) {
+            mThreeFingerSplitInputEventReceiver.dispose();
+            mThreeFingerSplitInputEventReceiver = null;
+        }
+        if (mThreeFingerSplitInputMonitor != null) {
+            mThreeFingerSplitInputMonitor.dispose();
+            mThreeFingerSplitInputMonitor = null;
+        }
+        mThreeFingerSplitGestureStates.clear();
+    }
+
+    private void onThreeFingerSplitInputEvent(InputEvent inputEvent) {
+        if (!(inputEvent instanceof MotionEvent event)) {
+            return;
+        }
+
+        int displayId = event.getDisplayId();
+        if (displayId == Display.INVALID_DISPLAY) {
+            displayId = DEFAULT_DISPLAY;
+        }
+        RecentsAnimationDeviceState deviceState = mDeviceStateRepository.get(displayId);
+        if (deviceState == null
+                || !MotoSystemSettings.isThreeFingerSplitScreenEnabled(this)
+                || !deviceState.isFullyGesturalNavMode()) {
+            mThreeFingerSplitGestureStates.delete(displayId);
+            return;
+        }
+
+        handleThreeFingerSplitGesture(event, displayId, event.getActionMasked(), deviceState);
     }
 
     @UiThread
@@ -938,6 +1018,8 @@ public class TouchInteractionService extends Service {
         mActionCornerHandler = LauncherComponentProvider.get(
                 this).getActionCornerHandlerFactory().create(mOverviewCommandHelper);
         mUserUnlocked = true;
+        registerThreeFingerSplitSettingsObserver();
+        updateThreeFingerSplitGestureMonitor();
         mInputConsumer.registerInputConsumer();
         mDeviceStateRepository.forEach(/* createIfAbsent= */ true, deviceState ->
                 onSystemUiFlagsChanged(deviceState.getSysuiStateFlags(),
@@ -1050,6 +1132,11 @@ public class TouchInteractionService extends Service {
             mOverviewComponentObserver.setHomeDisabled(false);
             mOverviewComponentObserver.removeOverviewChangeListener(mOverviewChangeListener);
         }
+        if (mThreeFingerSplitSettingsObserver != null) {
+            getContentResolver().unregisterContentObserver(mThreeFingerSplitSettingsObserver);
+            mThreeFingerSplitSettingsObserver = null;
+        }
+        disposeThreeFingerSplitGestureMonitor();
         disposeEventHandlers("TouchInteractionService onDestroy()");
         SystemUiProxy.INSTANCE.get(this).clearProxy();
 
@@ -1134,11 +1221,6 @@ public class TouchInteractionService extends Service {
         }
 
         final int action = event.getActionMasked();
-        boolean handledThreeFingerSplitGesture = handleThreeFingerSplitGesture(
-                event,
-                displayId,
-                action,
-                deviceState);
         // Note this will create a new consumer every mouse click, as after ACTION_UP from the click
         // an ACTION_HOVER_ENTER will fire as well.
         boolean isHoverActionWithoutConsumer = enableCursorHoverStates()
@@ -1305,15 +1387,13 @@ public class TouchInteractionService extends Service {
             event.setAction(ACTION_CANCEL);
         }
 
-        if (!handledThreeFingerSplitGesture) {
-            if (mGestureState.isTrackpadGesture() && (action == ACTION_POINTER_DOWN
-                    || action == ACTION_POINTER_UP)) {
-                // Skip ACTION_POINTER_DOWN and ACTION_POINTER_UP events from trackpad.
-            } else if (isCursorHoverEvent(event)) {
-                mUncheckedConsumer.onHoverEvent(event);
-            } else {
-                mUncheckedConsumer.onMotionEvent(event);
-            }
+        if (mGestureState.isTrackpadGesture() && (action == ACTION_POINTER_DOWN
+                || action == ACTION_POINTER_UP)) {
+            // Skip ACTION_POINTER_DOWN and ACTION_POINTER_UP events from trackpad.
+        } else if (isCursorHoverEvent(event)) {
+            mUncheckedConsumer.onHoverEvent(event);
+        } else {
+            mUncheckedConsumer.onMotionEvent(event);
         }
 
         if (cleanUpConsumer) {
@@ -1322,7 +1402,7 @@ public class TouchInteractionService extends Service {
         traceToken.close();
     }
 
-    private boolean handleThreeFingerSplitGesture(
+    private void handleThreeFingerSplitGesture(
             MotionEvent event,
             int displayId,
             int action,
@@ -1338,13 +1418,13 @@ public class TouchInteractionService extends Service {
                                 event.getEventTime(),
                                 event.getPointerId(0)));
             }
-            return false;
+            return;
         }
 
         ThreeFingerSplitGestureState state =
                 mThreeFingerSplitGestureStates.get(displayId);
         if (state == null) {
-            return false;
+            return;
         }
 
         if (action == ACTION_POINTER_DOWN) {
@@ -1365,37 +1445,28 @@ public class TouchInteractionService extends Service {
                         state.startX = event.getX(pointerIndex);
                         state.startY = event.getY(pointerIndex);
                         state.active = true;
-                        reset(displayId);
-                        return true;
+                        return;
                     }
                 }
-                reset(displayId);
-                return true;
+                mThreeFingerSplitGestureStates.delete(displayId);
+            } else if (event.getPointerCount() > 3) {
+                mThreeFingerSplitGestureStates.delete(displayId);
             }
-            return false;
+            return;
         }
 
         if (!state.active) {
-            return false;
+            return;
         }
 
         if (action == ACTION_MOVE) {
-            int pointerIndex = event.findPointerIndex(state.firstPointerId);
-            if (pointerIndex == -1) {
-                return true;
-            }
-            float deltaX = event.getX(pointerIndex) - state.startX;
-            float deltaY = event.getY(pointerIndex) - state.startY;
-            if (Math.abs(deltaY) > Math.abs(deltaX)
-                    && Math.abs(deltaY) >= mThreeFingerSplitTouchSlop) {
-                state.swipeUpDetected =
-                        -deltaY >= mThreeFingerSplitSwipeThreshold;
-            }
-            return true;
+            updateThreeFingerSplitSwipe(event, state);
+            return;
         }
 
         if (action == ACTION_POINTER_UP) {
-            return true;
+            updateThreeFingerSplitSwipe(event, state);
+            return;
         }
 
         if (action == ACTION_UP) {
@@ -1403,15 +1474,36 @@ public class TouchInteractionService extends Service {
                 enterStageSplitFromRunningApp(displayId, true);
             }
             mThreeFingerSplitGestureStates.delete(displayId);
-            return true;
+            return;
         }
 
         if (action == ACTION_CANCEL) {
             mThreeFingerSplitGestureStates.delete(displayId);
-            return true;
+            return;
+        }
+    }
+
+    private void updateThreeFingerSplitSwipe(
+            MotionEvent event, ThreeFingerSplitGestureState state) {
+        if (state.swipeUpDetected) {
+            return;
         }
 
-        return false;
+        int pointerIndex = event.findPointerIndex(state.firstPointerId);
+        if (pointerIndex == -1) {
+            return;
+        }
+        float deltaX = event.getX(pointerIndex) - state.startX;
+        float deltaY = event.getY(pointerIndex) - state.startY;
+        float swipeUpDistance = -deltaY;
+        if (swipeUpDistance >= mThreeFingerSplitSwipeThreshold
+                && swipeUpDistance >= mThreeFingerSplitTouchSlop
+                && Math.abs(deltaY) > Math.abs(deltaX)) {
+            state.swipeUpDetected = true;
+            if (mThreeFingerSplitInputMonitor != null) {
+                mThreeFingerSplitInputMonitor.pilferPointers();
+            }
+        }
     }
 
     private float getHorizontalPointerSpan(MotionEvent event) {
@@ -1434,6 +1526,12 @@ public class TouchInteractionService extends Service {
         TopTaskTracker.CachedTaskInfo taskInfo =
                 topTaskTracker.getCachedTopTask(false, displayId);
         int taskId = taskInfo.getTaskId();
+        if (taskId < 0) {
+            int[] topGroupedTaskIds = taskInfo.topGroupedTaskIds();
+            if (topGroupedTaskIds.length > 0) {
+                taskId = topGroupedTaskIds[0];
+            }
+        }
         if (taskId < 0 || taskInfo.isHomeTask()) {
             Log.w(TAG, "Cannot enter split screen: no eligible running task on display "
                     + displayId);

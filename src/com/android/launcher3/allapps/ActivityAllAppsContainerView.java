@@ -324,13 +324,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         mSearchContainer = inflateSearchBar();
         if (!isSearchBarFloating()) {
-            // Add the search box above everything else in this container (if the flag is enabled,
-            // it's added to drag layer in onAttach instead).
+            // Keep the search box inside the app drawer unless the platform uses a floating bar.
             addView(mSearchContainer);
-            // The search container is visually at the top of the all apps UI, and should thus be
-            // focused by default. It's added to end of the children list, so it needs to be
-            // explicitly marked as focused by default.
-            mSearchContainer.setFocusedByDefault(true);
+            if (isSearchBarAtBottom()) {
+                alignSearchContainerToBottom();
+            } else {
+                mSearchContainer.setFocusedByDefault(true);
+            }
         }
         mSearchUiManager = (SearchUiManager) mSearchContainer;
     }
@@ -753,11 +753,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 mAllAppsStore.getRecyclerViewPool());
         setupHeader();
 
-        if (isSearchBarFloating()) {
+        if (isSearchBarFloating() || isSearchBarAtBottom()) {
             // Keep the scroller above the search bar.
             RelativeLayout.LayoutParams scrollerLayoutParams =
                     (LayoutParams) mFastScroller.getLayoutParams();
-            scrollerLayoutParams.bottomMargin = mSearchContainer.getHeight()
+            scrollerLayoutParams.bottomMargin = getSearchContainerHeight()
                     + getResources().getDimensionPixelSize(
                             R.dimen.fastscroll_bottom_margin_floating_search);
         }
@@ -833,6 +833,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (isAppDrawerSearchBarHidden()) {
             layoutWithoutSearchContainer(rvContainer, showTabs);
             layoutWithoutSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
+        } else if (isSearchBarAtBottom()) {
+            layoutAboveSearchContainer(rvContainer, showTabs);
+            layoutAboveSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
         } else if (isSearchBarFloating()) {
             alignParentTop(rvContainer, showTabs);
             alignParentTop(getSearchRecyclerView(), /* tabs= */ false);
@@ -877,6 +880,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         removeCustomRules(mHeader);
         if (hideSearchBar) {
             layoutWithoutSearchContainer(mHeader, false /* includeTabsMargin */);
+        } else if (isSearchBarAtBottom()) {
+            layoutWithoutSearchContainer(mHeader, false /* includeTabsMargin */);
         } else if (isSearchBarFloating()) {
             alignParentTop(mHeader, false /* includeTabsMargin */);
         } else {
@@ -895,7 +900,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     public void addChildrenForAccessibility(ArrayList<View> arrayList) {
         super.addChildrenForAccessibility(arrayList);
-        if (!isSearchBarFloating()) {
+        if (!isSearchBarFloating() && !isSearchBarAtBottom()) {
             // Searchbox container is visually at the top of the all apps UI but it's present in
             // end of the children list.
             // We need to move the searchbox to the top in a11y tree for a11y services to read the
@@ -1019,6 +1024,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         return mSearchUiDelegate.isSearchBarFloating();
     }
 
+    protected boolean isSearchBarAtBottom() {
+        return false;
+    }
+
     /**
      * Whether the <em>floating</em> search bar should appear as a small pill when not focused.
      * <p>
@@ -1073,6 +1082,50 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     private boolean isAppDrawerSearchBarHidden() {
         return PreferenceCacheExtensionsKt.firstCached(pref2.getHideAppDrawerSearchBar());
+    }
+
+    private void alignSearchContainerToBottom() {
+        if (!(mSearchContainer.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
+            return;
+        }
+
+        RelativeLayout.LayoutParams layoutParams =
+                (RelativeLayout.LayoutParams) mSearchContainer.getLayoutParams();
+        layoutParams.removeRule(RelativeLayout.ALIGN_PARENT_TOP);
+        layoutParams.removeRule(RelativeLayout.ALIGN_TOP);
+        layoutParams.removeRule(RelativeLayout.ABOVE);
+        layoutParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        layoutParams.topMargin = 0;
+        layoutParams.bottomMargin = getResources().getDimensionPixelSize(
+                R.dimen.all_apps_search_bar_bottom_padding);
+        if (mActivityContext.getDeviceProfile().shouldShowAllAppsOnSheet()) {
+            layoutParams.bottomMargin += getResources().getDimensionPixelSize(
+                    R.dimen.bottom_sheet_handle_area_height);
+        }
+    }
+
+    private int getSearchContainerHeight() {
+        int height = mSearchContainer.getHeight();
+        if (height <= 0) {
+            height = mSearchContainer.getLayoutParams().height;
+        }
+        return height > 0
+                ? height
+                : getResources().getDimensionPixelSize(R.dimen.all_apps_search_bar_field_height);
+    }
+
+    private void layoutAboveSearchContainer(View view, boolean includeTabsMargin) {
+        if (!(view.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
+            return;
+        }
+
+        RelativeLayout.LayoutParams layoutParams =
+                (RelativeLayout.LayoutParams) view.getLayoutParams();
+        layoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        layoutParams.addRule(RelativeLayout.ABOVE, R.id.search_container_all_apps);
+        layoutParams.topMargin = includeTabsMargin
+                ? getResources().getDimensionPixelSize(R.dimen.all_apps_header_pill_height)
+                : 0;
     }
 
     private void layoutBelowSearchContainer(View v, boolean includeTabsMargin) {
@@ -1722,7 +1775,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         final FloatingHeaderView headerView = getFloatingHeaderView();
         if (hasBottomSheet) {
             // Start adding header protection if search bar or tabs will attach to the top.
-            if (!isSearchBarFloating() || mUsingTabs) {
+            if ((!isSearchBarFloating() && !isSearchBarAtBottom()) || mUsingTabs) {
                 mTmpRectF.set(
                         leftWithScale,
                         topWithScale,

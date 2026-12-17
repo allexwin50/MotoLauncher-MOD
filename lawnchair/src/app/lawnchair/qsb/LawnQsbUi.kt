@@ -317,7 +317,7 @@ fun LawnQsbUi(
     style: QsbStyle,
     actions: QsbActions,
     modifier: Modifier = Modifier,
-    showSearchRipple: Boolean = true,
+    showSearchEffects: Boolean = true,
 ) {
     val density = LocalDensity.current
     val cornerRadius = with(density) { style.cornerRadiusPx.toDp() }
@@ -326,12 +326,21 @@ fun LawnQsbUi(
     val actionIcon = state.actionPillIcon?.takeIf { it.visible }
 
     if (actionIcon != null) {
-        val outerPadding = 4.dp
+        val outerPadding = if (showSearchEffects) 4.dp else 0.dp
         val innerCornerRadius = (cornerRadius - outerPadding).coerceAtLeast(0.dp)
         val innerShape = RoundedCornerShape(innerCornerRadius)
         val outerAlpha = if (style.backgroundAlpha >= 0.99f) 1f else style.backgroundAlpha * 0.72f
         val baseInnerColor = ComposeColor(style.backgroundColor)
-        val outerBgColor = (
+        val innerBgColor = (
+            if (style.themed) {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            } else {
+                baseInnerColor
+            }
+            ).copy(alpha = style.backgroundAlpha)
+        val outerBgColor = if (!showSearchEffects) {
+            innerBgColor
+        } else (
             if (style.themed) {
                 lerp(
                     MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -344,13 +353,6 @@ fun LawnQsbUi(
                 ComposeColor(0xFFE6E8EC)
             }
             ).copy(alpha = outerAlpha)
-        val innerBgColor = (
-            if (style.themed) {
-                MaterialTheme.colorScheme.surfaceContainerLowest
-            } else {
-                baseInnerColor
-            }
-            ).copy(alpha = style.backgroundAlpha)
 
         Row(
             modifier = modifier
@@ -374,7 +376,7 @@ fun LawnQsbUi(
                         onClick = actions.onQsbClick,
                         onLongClick = actions.onQsbLongClick,
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = if (showSearchRipple) {
+                        indication = if (showSearchEffects) {
                             ripple(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 focusRingShape = innerShape,
@@ -396,6 +398,7 @@ fun LawnQsbUi(
                                     .qsbClickable(
                                         onClick = actions.onStartIconClick,
                                         shape = innerShape,
+                                        showRipple = showSearchEffects,
                                     )
                             } else {
                                 Modifier
@@ -426,6 +429,7 @@ fun LawnQsbUi(
                             icon = icon,
                             shape = innerShape,
                             onClick = { actions.onEndIconClick(icon.id) },
+                            showRipple = showSearchEffects,
                         )
                     }
                 }
@@ -443,10 +447,14 @@ fun LawnQsbUi(
                         onClick = { actions.onEndIconClick(actionIcon.id) },
                         onLongClick = actions.onQsbLongClick,
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            focusRingShape = innerShape,
-                        ),
+                        indication = if (showSearchEffects) {
+                            ripple(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                focusRingShape = innerShape,
+                            )
+                        } else {
+                            null
+                        },
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -474,7 +482,7 @@ fun LawnQsbUi(
             onClick = actions.onQsbClick,
             onLongClick = actions.onQsbLongClick,
             interactionSource = remember { MutableInteractionSource() },
-            indication = if (showSearchRipple) {
+            indication = if (showSearchEffects) {
                 ripple(
                     color = MaterialTheme.colorScheme.onSurface,
                     focusRingShape = outerShape,
@@ -502,6 +510,7 @@ fun LawnQsbUi(
                             .qsbClickable(
                                 onClick = actions.onStartIconClick,
                                 shape = outerShape,
+                                showRipple = showSearchEffects,
                             )
                     } else {
                         Modifier
@@ -533,6 +542,7 @@ fun LawnQsbUi(
                     modifier = Modifier.addIf(isLast) {
                         offset(x = (-6).dp)
                     },
+                    showRipple = showSearchEffects,
                 )
             }
         }
@@ -545,6 +555,7 @@ private fun QsbExpressiveIcon(
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showRipple: Boolean = true,
 ) {
     Box(
         modifier = modifier
@@ -554,6 +565,7 @@ private fun QsbExpressiveIcon(
             .qsbClickable(
                 onClick = onClick,
                 shape = shape,
+                showRipple = showRipple,
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -579,6 +591,7 @@ fun QsbIcon(
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showRipple: Boolean = true,
 ) {
     Box(
         modifier = modifier
@@ -588,6 +601,7 @@ fun QsbIcon(
             .qsbClickable(
                 onClick = onClick,
                 shape = shape,
+                showRipple = showRipple,
             )
             .padding(dimensionResource(R.dimen.qsb_icon_padding)),
         contentAlignment = Alignment.Center,
@@ -609,14 +623,19 @@ fun QsbIcon(
 private fun Modifier.qsbClickable(
     onClick: () -> Unit,
     shape: Shape,
+    showRipple: Boolean = true,
 ) = this.clickable(
     onClick = onClick,
     role = Role.Button,
     interactionSource = remember { MutableInteractionSource() },
-    indication = ripple(
-        color = MaterialTheme.colorScheme.onSurface,
-        focusRingShape = shape,
-    ),
+    indication = if (showRipple) {
+        ripple(
+            color = MaterialTheme.colorScheme.onSurface,
+            focusRingShape = shape,
+        )
+    } else {
+        null
+    },
 )
 
 @PreviewLawnchair

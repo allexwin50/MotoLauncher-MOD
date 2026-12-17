@@ -301,14 +301,19 @@ object MotoSystemSettings {
     }
 
     @JvmStatic
-    fun getHideGesturePillUri(): Uri? {
+    fun getHideGesturePillUri(): Uri? = getMotoSecureUri(KEY_HIDE_GESTURE_PILL)
+
+    @JvmStatic
+    fun getThreeFingerSplitScreenUri(): Uri? = getMotoSecureUri(KEY_THREE_FINGER_SPLIT_SCREEN)
+
+    private fun getMotoSecureUri(key: String): Uri? {
         return try {
             val clazz = Class.forName(MOTO_SETTINGS_SECURE_CLASS)
             val method = clazz.getMethod("getUriFor", String::class.java)
-            method.invoke(null, KEY_HIDE_GESTURE_PILL) as? Uri
+            method.invoke(null, key) as? Uri
         } catch (_: Throwable) {
             try {
-                Settings.Secure.getUriFor(KEY_HIDE_GESTURE_PILL)
+                Settings.Secure.getUriFor(key)
             } catch (_: Throwable) {
                 null
             }

@@ -52,6 +52,7 @@ import com.android.launcher3.util.SplitConfigurationOptions;
 import com.android.launcher3.util.SplitConfigurationOptions.SplitPositionOption;
 import com.android.launcher3.views.ActivityContext;
 import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
+import com.android.quickstep.util.AppPairsController;
 import com.android.quickstep.views.GroupedTaskView;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
@@ -161,6 +162,8 @@ public interface TaskShortcutFactory {
      * one persistent icon on the Home screen, allowing for quick split screen launching.
      */
     class SaveAppPairSystemShortcut extends SystemShortcut<RecentsViewContainer> {
+        private static final String TAG = "SaveAppPairSystemShortcut";
+
         private final GroupedTaskView mTaskView;
 
         public SaveAppPairSystemShortcut(RecentsViewContainer container, GroupedTaskView taskView,
@@ -171,9 +174,15 @@ public interface TaskShortcutFactory {
 
         @Override
         public void onClick(View view) {
+            RecentsView recentsView = mTarget.getOverviewPanel();
+            if (recentsView == null) {
+                Log.w(TAG, "Cannot save app pair: overview is unavailable");
+                return;
+            }
+            AppPairsController appPairsController =
+                    recentsView.getSplitSelectController().getAppPairsController();
+            appPairsController.saveAppPair(mTaskView);
             dismissTaskMenuView();
-            ((RecentsView) mTarget.getOverviewPanel())
-                    .getSplitSelectController().getAppPairsController().saveAppPair(mTaskView);
         }
     }
 

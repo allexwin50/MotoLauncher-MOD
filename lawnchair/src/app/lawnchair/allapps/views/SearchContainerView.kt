@@ -2,6 +2,8 @@ package app.lawnchair.allapps.views
 
 import android.content.Context
 import android.util.AttributeSet
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import app.lawnchair.search.LawnchairSearchUiDelegate
 import com.android.launcher3.allapps.LauncherAllAppsContainerView
 
@@ -10,6 +12,8 @@ class SearchContainerView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0,
 ) : LauncherAllAppsContainerView(context, attrs, defStyleAttr) {
-
     override fun createSearchUiDelegate() = LawnchairSearchUiDelegate(this)
+
+    override fun isSearchBarAtBottom() =
+        PreferenceManager2.getInstance(context).showAppDrawerSearchBarAtBottom.firstCached()
 }

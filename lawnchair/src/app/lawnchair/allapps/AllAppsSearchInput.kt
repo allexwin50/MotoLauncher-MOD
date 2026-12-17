@@ -243,7 +243,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                             state = state,
                             style = style,
                             actions = actions,
-                            showSearchRipple = false,
+                            showSearchEffects = false,
                         )
                     }
                 }
@@ -493,6 +493,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         (layoutParams as MarginLayoutParams).apply {
             topMargin = when {
                 hideSearchBar -> 0
+                prefs2.showAppDrawerSearchBarAtBottom.firstCached() -> 0
 
                 // Sheet mode already pads the container with status-bar insets; only clear the
                 // drag handle. Re-applying insets.top here created the large empty band under it.
