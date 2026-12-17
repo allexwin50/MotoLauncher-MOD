@@ -77,7 +77,9 @@ class LawnchairAlphabeticalAppsList<T>(
         mItemFilter = Predicate { info ->
             require(info is AppInfo) { "`info` must be an instance of `AppInfo`." }
             val componentKey = info.toComponentKey().toString()
-            (itemFilter?.test(info) != false) && !hiddenApps.contains(componentKey)
+            (itemFilter?.test(info) != false) &&
+                info.componentName.packageName != context.packageName &&
+                !hiddenApps.contains(componentKey)
         }
         onAppsUpdated()
     }
