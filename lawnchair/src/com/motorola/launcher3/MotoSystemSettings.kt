@@ -18,6 +18,8 @@ import org.json.JSONObject
 object MotoSystemSettings {
     const val KEY_SEARCH_ALL_ENTRYPOINTS = "search_all_entrypoints_enabled"
     const val KEY_HIDE_GESTURE_PILL = "hide_gesture_pill"
+    const val KEY_THREE_FINGER_SPLIT_SCREEN =
+        "three_finger_split_screen_gesture_enabled"
     const val KEY_PREF_ICON_PACK = "pref_icon_pack"
     const val KEY_THEME_OVERLAY_PACKAGES = "theme_customization_overlay_packages"
     const val SYSTEM_ICON_PACK_VALUE = "system"
@@ -27,19 +29,6 @@ object MotoSystemSettings {
     private val PERSONALIZE_PACKAGES = listOf(
         PERSONALIZE_PACKAGE,
         PERSONALIZE_ALT_PACKAGE,
-    )
-
-    private val THREE_FINGER_SPLIT_SCREEN_KEYS = listOf(
-        "three_finger_swipe_for_split_screen",
-        "three_finger_swipe_for_split",
-        "three_finger_swipe_to_split_screen",
-        "three_finger_swipe_split_screen",
-        "three_finger_swipe_to_split",
-        "three_finger_split_screen",
-        "three_finger_split",
-        "three_finger_swipe_up_for_split_screen",
-        "three_finger_swipe_up_split_screen",
-        "three_finger_swipe",
     )
 
     private val PERSONALIZE_ACTIONS = listOf(
@@ -321,14 +310,7 @@ object MotoSystemSettings {
 
     @JvmStatic
     fun isThreeFingerSplitScreenEnabled(context: Context): Boolean {
-        return THREE_FINGER_SPLIT_SCREEN_KEYS.any { key ->
-            getMotoSecureInt(context, key, 0) == 1 ||
-                try {
-                    Settings.Secure.getInt(context.contentResolver, key, 0) == 1
-                } catch (_: Throwable) {
-                    false
-                }
-        }
+        return getMotoSecureInt(context, KEY_THREE_FINGER_SPLIT_SCREEN, 1) != 1
     }
 
     @JvmStatic

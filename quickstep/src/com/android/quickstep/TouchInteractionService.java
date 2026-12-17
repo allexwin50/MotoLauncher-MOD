@@ -160,6 +160,10 @@ import java.util.function.Function;
  * Service connected by system-UI for handling touch interaction.
  */
 public class TouchInteractionService extends Service {
+    private static final long THREE_FINGER_GESTURE_TIMEOUT_MS = 500;
+    private static final float THREE_FINGER_GESTURE_TRIGGER_PERCENTAGE = 0.1f;
+    private static final float MAX_FINGER_SPACING_CM = 9f;
+    private static final float CM_PER_INCH = 2.54f;
 
     private static final String SUBSTRING_PREFIX = "; ";
 
@@ -787,6 +791,8 @@ public class TouchInteractionService extends Service {
     private DisplaysWithDecorationsRepositoryCompat mDisplaysWithDecorationsRepositoryCompat;
     private CoroutineDispatcher mCoroutineDispatcher;
     private int mThreeFingerSplitSwipeThreshold;
+    private int mThreeFingerSplitTouchSlop;
+    private float mThreeFingerSplitMaxSpacingPx;
 
     @Override
     public void onCreate() {
@@ -806,8 +812,13 @@ public class TouchInteractionService extends Service {
             mQuickstepKeyGestureEventsHandler = new QuickstepKeyGestureEventsManager(this);
         }
         mCoroutineDispatcher = ProductionDispatchers.INSTANCE.getMain();
-        mThreeFingerSplitSwipeThreshold =
-                ViewConfiguration.get(this).getScaledTouchSlop() * 3;
+        mThreeFingerSplitTouchSlop =
+                ViewConfiguration.get(this).getScaledTouchSlop();
+        mThreeFingerSplitSwipeThreshold = Math.round(
+                getResources().getDisplayMetrics().heightPixels
+                        * THREE_FINGER_GESTURE_TRIGGER_PERCENTAGE);
+        mThreeFingerSplitMaxSpacingPx =
+                getResources().getDisplayMetrics().xdpi * MAX_FINGER_SPACING_CM / CM_PER_INCH;
         mDisplaysWithDecorationsRepositoryCompat =
                 LauncherDisplaysWithDecorationsRepositoryCompat.getINSTANCE().get(this);
         mAllAppsActionManager = new AllAppsActionManager(this, UI_HELPER_EXECUTOR,
@@ -1124,8 +1135,7 @@ public class TouchInteractionService extends Service {
                 event,
                 displayId,
                 action,
-                deviceState,
-                rotationTouchHelper);
+                deviceState);
         // Note this will create a new consumer every mouse click, as after ACTION_UP from the click
         // an ACTION_HOVER_ENTER will fire as well.
         boolean isHoverActionWithoutConsumer = enableCursorHoverStates()
@@ -1313,17 +1323,17 @@ public class TouchInteractionService extends Service {
             MotionEvent event,
             int displayId,
             int action,
-            RecentsAnimationDeviceState deviceState,
-            RotationTouchHelper rotationTouchHelper) {
+            RecentsAnimationDeviceState deviceState) {
         if (action == ACTION_DOWN) {
             mThreeFingerSplitGestureStates.delete(displayId);
             if (MotoSystemSettings.isThreeFingerSplitScreenEnabled(this)
                     && deviceState.isFullyGesturalNavMode()
-                    && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)
-                    && rotationTouchHelper.isInSwipeUpTouchRegion(event)) {
+                    && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) {
                 mThreeFingerSplitGestureStates.put(
                         displayId,
-                        new ThreeFingerSplitGestureState());
+                        new ThreeFingerSplitGestureState(
+                                event.getEventTime(),
+                                event.getPointerId(0)));
             }
             return false;
         }
@@ -1334,12 +1344,32 @@ public class TouchInteractionService extends Service {
             return false;
         }
 
-        if (action == ACTION_POINTER_DOWN && event.getPointerCount() == 3) {
-            state.startY = getAveragePointerY(event);
-            state.lastY = state.startY;
-            state.active = true;
-            reset(displayId);
-            return true;
+        if (action == ACTION_POINTER_DOWN) {
+            if (event.getPointerCount() == 2) {
+                state.twoFingerDownTime = event.getEventTime();
+            } else if (event.getPointerCount() == 3) {
+                state.threeFingerDownTime = event.getEventTime();
+                boolean isValidTiming =
+                        state.threeFingerDownTime - state.twoFingerDownTime
+                        <= THREE_FINGER_GESTURE_TIMEOUT_MS
+                        && state.twoFingerDownTime - state.oneFingerDownTime
+                        <= THREE_FINGER_GESTURE_TIMEOUT_MS;
+                if (isValidTiming
+                        && getHorizontalPointerSpan(event)
+                        <= mThreeFingerSplitMaxSpacingPx) {
+                    int pointerIndex = event.findPointerIndex(state.firstPointerId);
+                    if (pointerIndex != -1) {
+                        state.startX = event.getX(pointerIndex);
+                        state.startY = event.getY(pointerIndex);
+                        state.active = true;
+                        reset(displayId);
+                        return true;
+                    }
+                }
+                reset(displayId);
+                return true;
+            }
+            return false;
         }
 
         if (!state.active) {
@@ -1347,16 +1377,21 @@ public class TouchInteractionService extends Service {
         }
 
         if (action == ACTION_MOVE) {
-            state.lastY = getAveragePointerY(event);
-            state.swipeUpDetected =
-                    state.startY - state.lastY >= mThreeFingerSplitSwipeThreshold;
+            int pointerIndex = event.findPointerIndex(state.firstPointerId);
+            if (pointerIndex == -1) {
+                return true;
+            }
+            float deltaX = event.getX(pointerIndex) - state.startX;
+            float deltaY = event.getY(pointerIndex) - state.startY;
+            if (Math.abs(deltaY) > Math.abs(deltaX)
+                    && Math.abs(deltaY) >= mThreeFingerSplitTouchSlop) {
+                state.swipeUpDetected =
+                        -deltaY >= mThreeFingerSplitSwipeThreshold;
+            }
             return true;
         }
 
         if (action == ACTION_POINTER_UP) {
-            if (event.getPointerCount() >= 3) {
-                state.lastY = getAveragePointerY(event);
-            }
             return true;
         }
 
@@ -1376,12 +1411,15 @@ public class TouchInteractionService extends Service {
         return false;
     }
 
-    private float getAveragePointerY(MotionEvent event) {
-        float totalY = 0;
-        for (int i = 0; i < event.getPointerCount(); i++) {
-            totalY += event.getY(i);
+    private float getHorizontalPointerSpan(MotionEvent event) {
+        float minX = event.getX(0);
+        float maxX = minX;
+        for (int i = 1; i < event.getPointerCount(); i++) {
+            float x = event.getX(i);
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
         }
-        return totalY / event.getPointerCount();
+        return maxX - minX;
     }
 
     private void enterStageSplitFromRunningApp(int displayId, boolean leftOrTop) {
@@ -1396,10 +1434,19 @@ public class TouchInteractionService extends Service {
     }
 
     private static class ThreeFingerSplitGestureState {
+        final long oneFingerDownTime;
+        final int firstPointerId;
+        long twoFingerDownTime;
+        long threeFingerDownTime;
         boolean active;
         boolean swipeUpDetected;
+        float startX;
         float startY;
-        float lastY;
+
+        ThreeFingerSplitGestureState(long oneFingerDownTime, int firstPointerId) {
+            this.oneFingerDownTime = oneFingerDownTime;
+            this.firstPointerId = firstPointerId;
+        }
     }
 
     private boolean isHoverActionWithoutConsumer(MotionEvent event) {
