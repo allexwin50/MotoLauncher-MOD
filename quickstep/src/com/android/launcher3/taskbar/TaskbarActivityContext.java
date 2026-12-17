@@ -244,7 +244,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private boolean mIsUserSetupComplete;
     private boolean mIsNavBarForceVisible;
     private boolean mIsNavBarKidsMode;
-    private final boolean mIsGesturePillHidden;
+    private boolean mIsGesturePillHidden;
 
     private boolean mIsDestroyed = false;
     private boolean mAddedWindow = false;
