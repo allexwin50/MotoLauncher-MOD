@@ -18,6 +18,7 @@ import com.android.launcher3.Launcher
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.qsb.QsbContainerView
+import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
@@ -181,13 +182,36 @@ data object Google : QsbSearchProvider(
         if (clickableDescendants.isEmpty()) return emptyList()
 
         val maxArea = clickableDescendants.maxOf { it.measuredWidth * it.measuredHeight }
-        return clickableDescendants
+        val sorted = clickableDescendants
             .filter {
                 val area = it.measuredWidth * it.measuredHeight
-                area > 0 && area < maxArea && it.measuredWidth < view.measuredWidth * 0.45f
+                area > 0 &&
+                    area < maxArea &&
+                    it.measuredWidth > 0 &&
+                    it.measuredWidth < view.measuredWidth * 0.25f
             }
-            .sortedBy { it.hostCenterX(view) }
-            .distinctBy { it.hostCenterX(view) / 16 }
+            .sortedWith(
+                compareBy<View> { it.hostCenterX(view) }
+                    .thenBy { it.measuredWidth * it.measuredHeight },
+            )
+
+        val merged = mutableListOf<View>()
+        for (candidate in sorted) {
+            val existingIndex = merged.indexOfLast { existing ->
+                abs(existing.hostCenterX(view) - candidate.hostCenterX(view)) < 40
+            }
+            if (existingIndex >= 0) {
+                val existing = merged[existingIndex]
+                val existingHasDesc = !existing.effectiveDescription(view).isNullOrBlank()
+                val candidateHasDesc = !candidate.effectiveDescription(view).isNullOrBlank()
+                if (!existingHasDesc && candidateHasDesc) {
+                    merged[existingIndex] = candidate
+                }
+            } else {
+                merged.add(candidate)
+            }
+        }
+        return merged
     }
 
     private fun View.effectiveDescription(root: View): String? {
@@ -224,23 +248,29 @@ data object Google : QsbSearchProvider(
             ?.let { return it }
 
         val rightIcons = iconCandidates.filter { it.hostCenterX(view) >= view.measuredWidth * 0.45f }
-        if (rightIcons.size >= 2) {
-            val voiceIndex = rightIcons.indexOfFirst {
-                isVoiceDescription(it.effectiveDescription(view).orEmpty())
-            }
-            val candidate = when {
-                voiceIndex >= 0 && voiceIndex + 1 < rightIcons.size -> rightIcons[voiceIndex + 1]
-                voiceIndex < 0 -> rightIcons[1]
-                else -> null
-            }
-            if (candidate != null) {
-                val desc = candidate.effectiveDescription(view).orEmpty()
-                val isMicOrAi = isVoiceDescription(desc) || aiModeDescriptionRegex.containsMatchIn(desc)
-                if (!isMicOrAi) {
-                    return candidate
-                }
+        if (rightIcons.isEmpty()) return null
+
+        val aiIndex = rightIcons.indexOfFirst { candidate ->
+            val desc = candidate.effectiveDescription(view).orEmpty()
+            desc.isNotBlank() &&
+                aiModeDescriptionRegex.containsMatchIn(desc) &&
+                !isVoiceDescription(desc) &&
+                !lensDescriptionRegex.containsMatchIn(desc)
+        }
+        if (aiIndex > 0) {
+            val beforeAi = rightIcons[aiIndex - 1]
+            val desc = beforeAi.effectiveDescription(view).orEmpty()
+            if (!isVoiceDescription(desc)) {
+                return beforeAi
             }
         }
+
+        if (aiIndex < 0 && rightIcons.size >= 2) {
+            return rightIcons
+                .filterNot { isVoiceDescription(it.effectiveDescription(view).orEmpty()) }
+                .lastOrNull()
+        }
+
         return null
     }
 
@@ -254,7 +284,7 @@ data object Google : QsbSearchProvider(
         if (iconCandidates.isEmpty()) return null
         val lensCandidate = findLensCandidate(view, iconCandidates)
 
-        iconCandidates
+        return iconCandidates
             .firstOrNull { candidate ->
                 if (candidate === lensCandidate) return@firstOrNull false
                 val desc = candidate.effectiveDescription(view).orEmpty()
@@ -264,20 +294,5 @@ data object Google : QsbSearchProvider(
                     !lensDescriptionRegex.containsMatchIn(desc)
             }
             ?.pendingIntent
-            ?.let { return it }
-
-        val rightIcons = iconCandidates.filter { it.hostCenterX(view) >= view.measuredWidth * 0.45f }
-        if (rightIcons.size >= 3) {
-            val rightmost = rightIcons.last()
-            if (rightmost !== lensCandidate) {
-                val desc = rightmost.effectiveDescription(view).orEmpty()
-                val isMicOrLens = isVoiceDescription(desc) ||
-                    lensDescriptionRegex.containsMatchIn(desc)
-                if (!isMicOrLens) {
-                    return rightmost.pendingIntent
-                }
-            }
-        }
-        return null
     }
 }
