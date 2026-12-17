@@ -289,7 +289,7 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                 )
                 context.packageManager.getLaunchIntentForPackage(LENS_PACKAGE)
                     ?.addFlags(flags)
-                    ?.let(::add)
+                    ?.let { add(it) }
                 add(
                     Intent(Intent.ACTION_VIEW)
                         .setComponent(ComponentName(Google.packageName, GOOGLE_LENS_ACTIVITY))

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.View
+import android.view.ViewGroup
 import androidx.core.view.descendants
 import app.lawnchair.HeadlessWidgetsManager
 import app.lawnchair.qsb.LawnQsbLayout
@@ -179,9 +180,9 @@ data object Google : QsbSearchProvider(
     private fun View.effectiveDescription(): String? {
         val own = contentDescription?.toString()?.takeIf { it.isNotBlank() }
         if (own != null) return own
-        return descendants
-            .mapNotNull { it.contentDescription?.toString()?.takeIf(String::isNotBlank) }
-            .firstOrNull()
+        return (this as? ViewGroup)?.descendants
+            ?.mapNotNull { it.contentDescription?.toString()?.takeIf(String::isNotBlank) }
+            ?.firstOrNull()
     }
 
     private fun isVoiceDescription(desc: String): Boolean =
